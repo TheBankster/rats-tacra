@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-11-15T04:13:50.056341+00:00",
+  "timestamp": "2026-11-22T04:30:26.319996+00:00",
   "repo": "TheBankster/rats-tacra",
   "labels": [
     {
@@ -826,6 +826,22 @@
       "body": "draft-novak-rats-tacra.md:170 (master) lists `private-key` among the Credential Types: \"a private key shared by the instances of a replicated service\".\n\nAn Attester does not ask for a private key. It asks for an `x509` or a `wic` credential, and a replica that shares it receives, in the container, the certificate and the private half as two items. The private half is an item type of the container; the sentence on the octets, draft-novak-rats-tacra.md:520, \"a DER PrivateKeyInfo for `private-key`\", already treats it so. The Credential Types are the credentials a Target serves: `x509`, `wic`, `wit`, `jwt`, `api-key`, `psk`.\n\nProposed change:\n\n- remove `private-key` from the list of Credential Types;\n- in the container section, say that a `private-key` item carries the private half of an `x509` or `wic` credential issued to a replicated service, and keep the sentence on its octets;\n- the same in draft-novak-lamps-tacra-est.md:437 (master) and in the mock, which lists `private-key` among the credential types it knows while using it as the item type of the key in a released `x509` bundle.\n",
       "createdAt": "2026-11-04T23:48:11Z",
       "updatedAt": "2026-11-04T23:48:11Z",
+      "closedAt": null,
+      "comments": []
+    },
+    {
+      "number": 41,
+      "id": "I_kwDOULZBls8AAAABhJ8_wQ",
+      "title": "Retrieval: releasing a key for the Attester's exclusive use",
+      "url": "https://github.com/TheBankster/rats-tacra/issues/41",
+      "state": "OPEN",
+      "author": "manufontaine",
+      "authorAssociation": "NONE",
+      "assignees": [],
+      "labels": [],
+      "body": "**Summary**\nAllow Retrieval to release a key that the Attester uses to protect its own data, not only a credential it presents to a RATS-unaware Relying Party.\n\n**Use case**\nA workload in a TEE keeps persistent state encrypted outside the TEE. The root of that state is protected by a key-encryption key that the Secret Vault holds and releases only to verified instances. Every verified replica then recovers the same state, across restarts and software updates, while hosts and storage operators see only ciphertext. Today there is no standard way for the workload to obtain that key through TACRA.\n\n**What the draft says today**\n- Target: \"an octet string that identifies the RATS-unaware Relying Party for which the Attester seeks credentials.\"\n- The Credential Type Identifiers include `psk` (\"a pre-shared symmetric key\") and `private-key` (\"a private key shared by the instances of a replicated service\"). Neither says the key is for the Attester's own use rather than for a peer.\n- Retrieval retrieves \"an existing, pre-provisioned credential.\"\n\n**Proposal** (no change to CAAPI, the binding or the container)\n1. Target: let it identify either a RATS-unaware Relying Party or a key scope that the Secret Vault's policy maps to a key the Attester uses itself. Possible text: \"... or a key scope, for a key the Attester uses to protect its own data rather than to authenticate to a peer.\"\n2. Credential Type Identifier: add `kek`, \"a key-encryption key for the Attester's own use, never presented to a peer.\"\n3. A side note in Retrieval: the Secret Vault MAY create the key on the first verified request for a key scope, and release the same key to later verified instances.\n\n**Security note**\nBecause this key protects the Attester's own data, the \"Substitution of the response\" case in the Trust Model is more serious here than for an API key. On first use, an Attester that accepts a container sealed by the CAS would protect its data under a key the CAS chose. Deployments using `kek` would therefore want a way for the Attester to authenticate the Secret Vault's container.",
+      "createdAt": "2026-11-20T21:30:29Z",
+      "updatedAt": "2026-11-20T21:31:02Z",
       "closedAt": null,
       "comments": []
     }
