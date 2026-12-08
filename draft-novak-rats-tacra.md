@@ -518,8 +518,8 @@ credential-item = {
 Each credential item carries a Credential Type as its `type` and the credential as its `value`, the unpadded base64url of the credential's octets.
 Those octets are a DER certificate for `x509` and `wic`, the key octets for `psk`, and the UTF-8 encoding of the token for `wit`, `jwt` and `api-key`.
 `format`, when present, names another encoding of those octets, which the Secret Vault and the Attesters it serves agree on out of band.
-When the Secret Vault releases the private key of an `x509` or `wic` credential, the key is a further item of the same Credential Type.
-The `format` of that item is `pkcs8`, and its octets are a DER PrivateKeyInfo ({{RFC5958}}).
+When the Secret Vault releases an `x509` or `wic` credential together with its private key, the private key is a separate credential item in the same bundle.
+The `type` of that item is the Credential Type of the certificate, its `format` is `pkcs8`, and its octets are a DER PrivateKeyInfo ({{RFC5958}}).
 `kid`, `purpose`, `algorithm`, `exportable` and `shared` are the key-block attributes the Secret Vault's policy sets.
 `metadata` MAY carry `validity_seconds` (integer) and `secret_version` (string).
 
