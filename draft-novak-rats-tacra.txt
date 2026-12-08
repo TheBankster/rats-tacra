@@ -5,12 +5,12 @@
 Remote ATtestation ProcedureS                                   M. Novak
 Internet-Draft                                   J.P. Morgan Chase & Co.
 Intended status: Informational                             M. Richardson
-Expires: 10 May 2027                            Sandelman Software Works
+Expires: 11 June 2027                           Sandelman Software Works
                                                              H. Birkholz
                                                           Fraunhofer SIT
                                                           S. Nikolaichuk
                                                    The Capital Index LLC
-                                                         6 November 2026
+                                                         8 December 2026
 
 
      Trustworthy Acquisition of Credentials via Remote Attestation
@@ -75,7 +75,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 10 May 2027.
+   This Internet-Draft will expire on 11 June 2027.
 
 Copyright Notice
 
@@ -250,9 +250,6 @@ Table of Contents
       -  api-key: an API key
 
       -  psk: a pre-shared symmetric key
-
-      -  private-key: a private key shared by the instances of a
-         replicated service
 
    *  Credential Acquisition Mechanism: one of any number of existing or
       future mechanisms for acquiring credentials, such as [RFC7030],
@@ -940,14 +937,18 @@ Table of Contents
 
    Each credential item carries a Credential Type as its type and the
    credential as its value, the unpadded base64url of the credential's
-   octets.  Those octets are a DER certificate for x509 and wic, a DER
-   PrivateKeyInfo ([RFC5958]) for private-key, the key octets for psk,
-   and the UTF-8 encoding of the token for wit, jwt and api-key. format,
-   when present, names another encoding of those octets, which the
-   Secret Vault and the Attesters it serves agree on out of band. kid,
-   purpose, algorithm, exportable and shared are the key-block
-   attributes the Secret Vault's policy sets. metadata MAY carry
-   validity_seconds (integer) and secret_version (string).
+   octets.  Those octets are a DER certificate for x509 and wic, the key
+   octets for psk, and the UTF-8 encoding of the token for wit, jwt and
+   api-key. format, when present, names another encoding of those
+   octets, which the Secret Vault and the Attesters it serves agree on
+   out of band.  When the Secret Vault releases an x509 or wic
+   credential together with its private key, the private key is a
+   separate credential item in the same bundle.  The type of that item
+   is the Credential Type of the certificate, its format is pkcs8, and
+   its octets are a DER PrivateKeyInfo ([RFC5958]). kid, purpose,
+   algorithm, exportable and shared are the key-block attributes the
+   Secret Vault's policy sets. metadata MAY carry validity_seconds
+   (integer) and secret_version (string).
 
    The Attester, through its Credential Acquisition Interface, MUST
    refuse a container whose associated data does not name its Target,
@@ -1630,11 +1631,11 @@ Table of Contents
 
    [CSR-ATTEST]
               Ounsworth, M., Tschofenig, H., Birkholz, H., Wiseman, M.,
-              and N. Smith, "Use of Remote Attestation with
-              Certification Signing Requests", Work in Progress,
-              Internet-Draft, draft-ietf-lamps-csr-attestation-33, 2
-              November 2026, <https://datatracker.ietf.org/doc/html/
-              draft-ietf-lamps-csr-attestation-33>.
+              and N. Smith, "Use of Remote Attestation with Certificate
+              Signing Requests", Work in Progress, Internet-Draft,
+              draft-ietf-lamps-csr-attestation-35, 7 December 2026,
+              <https://datatracker.ietf.org/doc/html/draft-ietf-lamps-
+              csr-attestation-35>.
 
    [ENVOY]    Envoy, "The Envoy Proxy", n.d., <https://envoyproxy.io>.
 
