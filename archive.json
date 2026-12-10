@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-11-22T04:30:26.319996+00:00",
+  "timestamp": "2026-12-10T12:26:31.741384+00:00",
   "repo": "TheBankster/rats-tacra",
   "labels": [
     {
@@ -818,15 +818,15 @@
       "id": "I_kwDOULZBls8AAAABclyJDQ",
       "title": "private-key is an item type of the container, not a Credential Type",
       "url": "https://github.com/TheBankster/rats-tacra/issues/39",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "nikolaichuk7",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "draft-novak-rats-tacra.md:170 (master) lists `private-key` among the Credential Types: \"a private key shared by the instances of a replicated service\".\n\nAn Attester does not ask for a private key. It asks for an `x509` or a `wic` credential, and a replica that shares it receives, in the container, the certificate and the private half as two items. The private half is an item type of the container; the sentence on the octets, draft-novak-rats-tacra.md:520, \"a DER PrivateKeyInfo for `private-key`\", already treats it so. The Credential Types are the credentials a Target serves: `x509`, `wic`, `wit`, `jwt`, `api-key`, `psk`.\n\nProposed change:\n\n- remove `private-key` from the list of Credential Types;\n- in the container section, say that a `private-key` item carries the private half of an `x509` or `wic` credential issued to a replicated service, and keep the sentence on its octets;\n- the same in draft-novak-lamps-tacra-est.md:437 (master) and in the mock, which lists `private-key` among the credential types it knows while using it as the item type of the key in a released `x509` bundle.\n",
       "createdAt": "2026-11-04T23:48:11Z",
-      "updatedAt": "2026-11-04T23:48:11Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-08T18:16:00Z",
+      "closedAt": "2026-12-08T18:16:00Z",
       "comments": []
     },
     {
@@ -4396,26 +4396,69 @@
       "id": "PR_kwDOULZBls8AAAABO1ad0A",
       "title": "private-key is not a Credential Type",
       "url": "https://github.com/TheBankster/rats-tacra/pull/40",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "nikolaichuk7",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
-      "body": "Closes #39. Part of TWI-Unified-Model/tacra#13, as agreed in the review of TWI-Unified-Model/spiffe-spire#1.\n\n## What\n\n- `private-key` leaves the list of Credential Type Identifiers.\n- In \"Sealing the Released Credential\", the sentence on the octets of an item does not name `private-key`. Two sentences say how the private key of an `x509` or `wic` credential is released: as a further item of the same Credential Type, with the `format` `pkcs8` and a DER PrivateKeyInfo as its octets.\n\n#39 proposed to keep `private-key` as an item type of the container. This pull request removes the name: the Credential Type of the certificate is enough.\n\n## One choice\n\nThe private key is an item of its own, as in the `x509` credential the EST implementation releases: the certificate, its private key, the CA chain. The alternative is one `x509` item that carries the certificate and its private key together, as a PEM bundle or as PKCS#12. Say if you prefer it.\n\n## How it was verified\n\nBuilt with kramdown-rfc and xml2rfc. idnits reports nothing new.\n",
+      "body": "Closes #39. Part of TWI-Unified-Model/tacra#13, as agreed in the review of TWI-Unified-Model/spiffe-spire#1.\n\n## What\n\n- `private-key` leaves the list of Credential Type Identifiers.\n- In \"Sealing the Released Credential\", the sentence on the octets of an item does not name `private-key`. Two sentences say how the private key of an `x509` or `wic` credential is released: as a separate credential item in the same bundle, with the Credential Type of the certificate as its `type`, the `format` `pkcs8` and a DER PrivateKeyInfo as its octets.\n\n#39 proposed to keep `private-key` as an item type of the container. This pull request removes the name: the Credential Type of the certificate is enough.\n\n## One choice\n\nThe private key is a separate credential item, as in the `x509` credential that the EST implementation releases: the certificate, its private key, the CA chain. The alternative is one `x509` item that carries the certificate and its private key together, as a PEM bundle or as PKCS#12. Say if you prefer it.\n\n## How it was verified\n\nBuilt with kramdown-rfc and xml2rfc. idnits reports nothing new.",
       "createdAt": "2026-11-13T05:17:24Z",
-      "updatedAt": "2026-11-13T05:17:24Z",
+      "updatedAt": "2026-12-08T18:15:59Z",
       "baseRepository": "TheBankster/rats-tacra",
       "baseRefName": "master",
       "baseRefOid": "83a3ccdfbc87a703347f801562cacd3407e04aff",
       "headRepository": "nikolaichuk7/rats-tacra",
       "headRefName": "remove-private-key",
-      "headRefOid": "e9967fc92d61474e9f1dc111b83bcbb2378413a7",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "headRefOid": "2a105caa0ab79564e15d4a0a4ab01b7b45505737",
+      "closedAt": "2026-12-08T18:15:59Z",
+      "mergedAt": "2026-12-08T18:15:59Z",
+      "mergedBy": "TheBankster",
+      "mergeCommit": {
+        "oid": "a20533e70282de70919582fe97fc47d193502929"
+      },
       "comments": [],
-      "reviews": []
+      "reviews": [
+        {
+          "id": "PRR_kwDOULZBls8AAAABdCqs-g",
+          "commit": {
+            "abbreviatedOid": "e9967fc"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "CHANGES_REQUESTED",
+          "body": "",
+          "createdAt": "2026-12-08T15:39:11Z",
+          "updatedAt": "2026-12-08T15:39:17Z",
+          "comments": [
+            {
+              "originalPosition": 15,
+              "body": "What does 'further item' mean?",
+              "createdAt": "2026-12-08T15:39:12Z",
+              "updatedAt": "2026-12-08T15:39:17Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABdC4zyA",
+          "commit": {
+            "abbreviatedOid": "2a105ca"
+          },
+          "author": "nikolaichuk7",
+          "authorAssociation": "COLLABORATOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-08T15:51:49Z",
+          "updatedAt": "2026-12-08T15:51:49Z",
+          "comments": [
+            {
+              "originalPosition": 15,
+              "body": "Another credential item in the same bundle, beside the item that carries the certificate. The sentence was not clear, and the new commit says it directly: the private key is a separate credential item in the same bundle, its `type` is the Credential Type of the certificate, and its `format` is `pkcs8`.\n\nThe EST implementation still names the credential item of the private key `private-key`. I change it to match this text when this pull request is merged; it is the rest of TWI-Unified-Model/tacra#13.",
+              "createdAt": "2026-12-08T15:51:49Z",
+              "updatedAt": "2026-12-08T15:51:49Z"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
