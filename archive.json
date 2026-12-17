@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-10T12:26:31.741384+00:00",
+  "timestamp": "2026-12-17T04:12:35.578410+00:00",
   "repo": "TheBankster/rats-tacra",
   "labels": [
     {
@@ -841,9 +841,24 @@
       "labels": [],
       "body": "**Summary**\nAllow Retrieval to release a key that the Attester uses to protect its own data, not only a credential it presents to a RATS-unaware Relying Party.\n\n**Use case**\nA workload in a TEE keeps persistent state encrypted outside the TEE. The root of that state is protected by a key-encryption key that the Secret Vault holds and releases only to verified instances. Every verified replica then recovers the same state, across restarts and software updates, while hosts and storage operators see only ciphertext. Today there is no standard way for the workload to obtain that key through TACRA.\n\n**What the draft says today**\n- Target: \"an octet string that identifies the RATS-unaware Relying Party for which the Attester seeks credentials.\"\n- The Credential Type Identifiers include `psk` (\"a pre-shared symmetric key\") and `private-key` (\"a private key shared by the instances of a replicated service\"). Neither says the key is for the Attester's own use rather than for a peer.\n- Retrieval retrieves \"an existing, pre-provisioned credential.\"\n\n**Proposal** (no change to CAAPI, the binding or the container)\n1. Target: let it identify either a RATS-unaware Relying Party or a key scope that the Secret Vault's policy maps to a key the Attester uses itself. Possible text: \"... or a key scope, for a key the Attester uses to protect its own data rather than to authenticate to a peer.\"\n2. Credential Type Identifier: add `kek`, \"a key-encryption key for the Attester's own use, never presented to a peer.\"\n3. A side note in Retrieval: the Secret Vault MAY create the key on the first verified request for a key scope, and release the same key to later verified instances.\n\n**Security note**\nBecause this key protects the Attester's own data, the \"Substitution of the response\" case in the Trust Model is more serious here than for an API key. On first use, an Attester that accepts a container sealed by the CAS would protect its data under a key the CAS chose. Deployments using `kek` would therefore want a way for the Attester to authenticate the Secret Vault's container.",
       "createdAt": "2026-11-20T21:30:29Z",
-      "updatedAt": "2026-11-20T21:31:02Z",
+      "updatedAt": "2026-12-16T02:37:02Z",
       "closedAt": null,
-      "comments": []
+      "comments": [
+        {
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "body": "This may be related to another issue we have since discovered: an Attesting Environment may want to receive a certificate or a secret for itself, for instance in order to terminate TLS connections. We may want to look into doing both under the same rubric.",
+          "createdAt": "2026-12-16T01:52:56Z",
+          "updatedAt": "2026-12-16T01:52:56Z"
+        },
+        {
+          "author": "nikolaichuk7",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Both cases run on real hardware with no change to CAAPI, the binding or the container (tacra plus the Nitro branches of TWI-Unified-Model/tacra#41). On an AWS Nitro enclave, on AMD SEV-SNP guests (AWS and Google Cloud) and on an Intel TDX guest (Google Cloud), an Attester enrolled a certificate for its own name and terminated TLS itself with it, for a RATS-unaware client (curl). It also retrieved a key and sealed a state of its own under it; a later launch, appraised anew, retrieved the key and opened the state. An enclave in debug mode was refused the key.\n\nTwo things I saw on the way. No step of the protocol reads the Target as a peer: only the definition of Target and the wording of the parameters of CAAPI and CAI (\"authenticate to a given Target\") tie it to one; #30 renames the same term. And the key was released as a `psk` item whose `purpose` says `authenticate`: the CAS Server Plug-in writes that on every item it releases, and the document lists no values for `purpose`.\n\nThe records of the runs are on the bench, if they are of use.\n",
+          "createdAt": "2026-12-16T02:37:02Z",
+          "updatedAt": "2026-12-16T02:37:02Z"
+        }
+      ]
     }
   ],
   "pulls": [
