@@ -51,6 +51,7 @@ normative:
   RFC5480:
   RFC5958:
   RFC6234:
+  RFC7518: JWA
   RFC8259:
   RFC8610: CDDL
   RFC8785: JCS
@@ -355,7 +356,7 @@ Enrollment corresponds to minting new proof-of-possession credentials, and Retri
 In both cases, the associated secrets remain opaque to the CAS at all times (Goal 10) even if the credential, such as an X.509 certificate, is public and can be returned in plaintext.
 
 * Enrollment: the Credential Acquisition Interface generates a CSK and a CSR. The CSR carries CSKpub and, being self-signed, proves possession of CSKpri. The CSR MUST be bound to the Evidence as specified in {{binding}}, so that the Credential Authority can be sure the CSR was produced on the Attester's platform that the Evidence describes. Carrying Evidence inside the CSR ({{CSR-ATTEST}}) does not replace this binding.
-* Retrieval: the Credential Acquisition Interface generates an asymmetric encryption key CEK. CEKpub MUST be bound to the Evidence as specified in {{binding}}. The resulting secrets are sealed to CEKpub, so that only the Attester in possession of CEKpri can read them ({{container}}).
+* Retrieval: the Credential Acquisition Interface generates an asymmetric encryption key CEK. CEKpub MUST be bound to the Evidence as specified in {{binding}}. The resulting secrets are sealed to CEKpub so that only the Attester in possession of CEKpri can read them, and signed by the Secret Vault so that the Attester can authenticate the sealer ({{container}}).
 
 During both Enrollment and Retrieval, the Attester MAY supply a Credential Hint.
 During Enrollment, a Credential Authority MAY use the Credential Hint when assigning a Subject Alternative Name or other certificate properties.
@@ -454,10 +455,9 @@ A RATS Relying Party MUST NOT issue or release a credential beyond what its poli
 
 In Retrieval, the Secret Vault releases a credential bundle inside a container sealed to CEKpub ({{binding}}).
 The CAS carries CEKpub and the container, and it is not trusted ({{untrusted-cas}}).
-Sealing keeps the bundle from the CAS.
-It does not tell the Attester who sealed it: anyone who saw CEKpub can seal a container to it.
-This architecture accepts that.
-What the Attester then holds is stated in {{untrusted-cas}}.
+Sealing keeps the bundle confidential from the CAS, but encryption to CEKpub alone does not tell the Attester who sealed the container: anyone who saw CEKpub could seal a container of its own choosing.
+To authenticate the sealer across both classical and post-quantum KEMs, the Secret Vault signs the sealed container.
+HPKE Auth mode (Section 5.1.3 of {{RFC9180}}) is not used because post-quantum and hybrid KEMs such as MLKEM768-P256 ({{HPKE-PQ}}) do not support Diffie-Hellman `AuthEncap`; signing the container keeps origin authentication independent of the HPKE suite.
 
 The container is an agreement between the Secret Vault that seals it and the Attester that opens it.
 The Credential Acquisition Mechanism carries it and does not read it, so this document specifies it, and a protocol profile names only the suites a Secret Vault accepts.
@@ -467,6 +467,7 @@ The construction is as follows.
 2. `info` is the length-prefixed concatenation, as in {{binding}}, of the label `tacra hpke-base v1`, the Target and the freshness element of the request. The label is ASCII, without a terminating NUL.
 3. The associated data names the credential group, the Target, the freshness element and the Credential Hint of the request, in the encoding below. The AEAD authenticates it, and the Attester checks that it names what its Evidence bound.
 4. The container carries the encapsulated key, the ciphertext and the associated data, and names its suite.
+5. For authenticated Retrieval (required when releasing secrets), the Secret Vault signs the container over `sig_input` below with its container-signing key and carries the result in the `signature` member.
 
 The mandatory HPKE suite is KEM DHKEM(P-256, HKDF-SHA256) (identifier 0x0010), KDF HKDF-SHA256 (0x0001) and AEAD AES-256-GCM (0x0002), all of {{RFC9180}}.
 Implementations MUST support it.
@@ -496,6 +497,14 @@ encrypted-credential-bundle = {
     ? handle: text .b64u bytes,
     ? credential_hint: text,
   },
+  ? signature: container-signature,
+}
+
+container-signature = {
+  alg: text,
+  sig: text .b64u bytes,
+  ? kid: text,
+  ? x5c: [+ text .b64u bytes],
 }
 
 credential-bundle = {
@@ -523,12 +532,46 @@ The `type` of that item is the Credential Type of the certificate, its `format` 
 `kid`, `purpose`, `algorithm`, `exportable` and `shared` are the key-block attributes the Secret Vault's policy sets.
 `metadata` MAY carry `validity_seconds` (integer) and `secret_version` (string).
 
-The Attester, through its Credential Acquisition Interface, MUST refuse a container whose associated data does not name its Target, its freshness element and its Credential Hint, or whose suite it does not support.
-These checks come before it opens anything.
-After these checks pass, the Attester unseals the ciphertext using CEKpri.
-The Secret Vault's container for another request does not open, since it is not encrypted to the same CEKpub.
-The CAS can see CEKpub and therefore can seal a container of its own choosing to it instead of the one returned by the Secret Vault.
-That container passes these checks and opens, and what the Attester then holds is stated in {{untrusted-cas}}.
+In `container-signature`, `alg` names the signature algorithm using the IANA JSON Web Signature and Encryption Algorithms registry ({{RFC7518}}).
+Implementations MUST support `ES256` (ECDSA using P-256 and SHA-256, with the fixed-length `R || S` signature encoding of Section 3.4 of {{RFC7518}}).
+A Secret Vault and an Attester MAY use other signature algorithms from that registry, including post-quantum signature algorithms such as ML-DSA.
+The signature `sig` is computed over the length-prefixed octet string (using `len32` as in {{binding}}):
+
+~~~
+sig_input = len32(label)       || label
+         || len32(alg)         || alg
+         || len32(cek_pub)     || cek_pub
+         || len32(bundle_body) || bundle_body
+~~~
+
+where:
+
+* `label` is the ASCII string `tacra container-sig v1`, without a terminating NUL;
+* `alg` is the UTF-8 encoding of `signature.alg`;
+* `cek_pub` is the CEKpub octet string of the Retrieve-Credential request, in the exact encoding bound in {{binding}};
+* `bundle_body` is the JCS serialization ({{RFC8785}}) of the `encrypted-credential-bundle` object with the `signature` member omitted.
+
+Binding `cek_pub` into `sig_input` ties the Secret Vault's signature directly to the Attester's ephemeral key before decryption, preventing a CAS from replaying a signed container addressed to another Attester under a shared Target and epoch.
+`kid`, when present, identifies the Secret Vault's verification key.
+`x5c`, when present, carries a leaf-first PKIX certificate chain ({{RFC5280}}) whose leaf public key corresponds to the signing key, with each DER certificate encoded using `.b64u`.
+
+To preserve Design Goal 8 (no network access assumed at the Attester), the Attester obtains Secret Vault verification material out of band (for example, through runtime configuration or measured image configuration), either globally for its deployment or scoped per Target:
+
+* Configured Secret Vault public keys (matched directly or via `kid`); or
+* Configured PKIX trust anchors ({{RFC5280}}), allowing the Secret Vault to rotate its container-signing key without reconfiguring Attesters when it includes `x5c`.
+  When validating `x5c`, the Attester MUST validate the chain to a configured trust anchor per {{RFC5280}}, verify that the leaf certificate authorizes digital signatures, and enforce any configured Secret Vault identity constraint (such as a Subject Alternative Name).
+
+When Retrieval is used to release bearer tokens, private keys, pre-shared keys, or any other secret whose substitution by the CAS would compromise the Attester (such as a key-encryption key), the Secret Vault MUST include `signature` and the Attester MUST be configured with Secret Vault verification material and verify `signature`.
+Unauthenticated Retrieval (omitting `signature` and Secret Vault verification material) MUST NOT be used for secrets; it is restricted to public material whose authenticity the Attester verifies independently (for example, a public certificate chaining to a trusted CA).
+
+The Attester, through its Credential Acquisition Interface, MUST perform the following checks in order before opening `ciphertext` with CEKpri:
+
+1. Refuse a container whose `aad` does not name its Target, its freshness element and its Credential Hint, or whose `suite` it does not support.
+2. When Secret Vault verification material is configured (or when the requested Credential Type carries a secret), refuse a container that omits `signature`, uses an unsupported or unconfigured `alg`, fails `x5c` validation, or fails signature verification over `sig_input`.
+3. Only after these checks pass, unseal `ciphertext` using CEKpri.
+
+The Secret Vault's container for another request fails step 2 (because `cek_pub` and `aad` do not match) and cannot be unsealed under CEKpri.
+A container sealed by the CAS to CEKpub fails step 2 because the CAS does not possess the Secret Vault's container-signing key ({{untrusted-cas}}).
 
 CEKpub travels in the encoding its KEM defines, and those octets are the subject of the binding ({{binding}}).
 For a Diffie-Hellman KEM that is the DER encoding of a SubjectPublicKeyInfo ({{RFC5280}}).
@@ -547,7 +590,7 @@ The Attesting Environment MUST generate a brand new CEK for each Retrieve-Creden
 | CAAPI Client | Part of Attester | Invoked by CAI to communicate with CAS Client |
 | CAS Client | None: Conduit only | CAS Client extended by Remote Attestation Plug-in; SHOULD be outside the Attester's trust boundary and, wherever it runs, is trusted for nothing beyond carrying messages ({{untrusted-cas}}) |
 | CAS Server | None: Conduit only | CAS Server extended by Remote Attestation Plug-in; forwards Freshness Handles, Evidence, and Attestation Results; does not appraise |
-| Secret Vault | RATS Relying Party | Invoked in the Retrieval variant of this architecture; seals what it releases to CEKpub, opaquely to CAS Client and CAS Server ({{container}}) |
+| Secret Vault | RATS Relying Party | Invoked in the Retrieval variant of this architecture; seals what it releases to CEKpub and signs the container, opaquely to CAS Client and CAS Server ({{container}}) |
 | Credential Authority | RATS Relying Party | Invoked in the Enrollment variant of this architecture |
 | Verifier | Verifier | No changes in RATS Verifier role or implementation |
 | RATS-Unaware Relying Party | None | No changes in RUP role or implementation |
@@ -630,7 +673,7 @@ Parameters:
 
 Returns:
 
-* On success: wrapped (encrypted to CEKpub) credential of the requested type
+* On success: wrapped (encrypted to CEKpub and, for secret retrieval, signed by the Secret Vault; {{container}}) credential of the requested type
 * On failure: enumerated reason for failure, such as:
     * Invalid Target
     * Unsupported Target
@@ -717,7 +760,7 @@ What a malicious CAS that delays, replays, rewrites or redirects messages can do
 
 What each party holds, and what bounds it:
 
-* The Attester, with its Credential Acquisition Interface, holds CSKpri or CEKpri inside the environment its Evidence attests.
+* The Attester, with its Credential Acquisition Interface, holds CSKpri or CEKpri inside the environment its Evidence attests, and, for authenticated Retrieval, holds out-of-band Secret Vault verification keys or PKIX trust anchors ({{container}}).
   It can produce Evidence over any value it chooses as the freshness input, and ask for any Target.
   The Verifier appraises its platform and the software it runs, and the Credential Authority or Secret Vault decides by its policy, not by what the Attester asks.
 * The CAS Client and the CAS Server see every message in transit: the Freshness Handle, the Evidence, the CSR or CEKpub, the Credential Type and the Credential Hint, and the credential or the sealed container.
@@ -730,12 +773,12 @@ What each party holds, and what bounds it:
   * the freshness element;
   * the RATS Relying Party's policy;
   * the Verifier(s) the RATS Relying Party trusts;
-  * the container sealed to CEKpub ({{container}}).
+  * the container sealed to CEKpub and signed by the Secret Vault ({{container}}).
 * The Verifier holds Reference Values, the hardware vendors' roots and, when it originates them, Freshness Handles.
   It appraises Evidence and reports the freshness input it read. It decides nothing about credential issuance or retrieval.
 * The Credential Authority and the Secret Vault hold the issuance policy, the signing key or the secrets, and the Verifiers they trust.
   Each recomputes the binding from the request and from what it holds ({{binding}}), and checks the freshness element under the Freshness Kind of its policy.
-  The Secret Vault seals what it releases to CEKpub ({{container}}).
+  The Secret Vault seals what it releases to CEKpub and signs the container with its container-signing key ({{container}}).
 
 The various attacks the CAS is capable of and their mitigations are listed below:
 
@@ -770,11 +813,10 @@ The various attacks the CAS is capable of and their mitigations are listed below
   * The CAS Server picks which Credential Authority or Secret Vault to use as the RATS Relying Party.
     A Credential Acquisition Mechanism MAY name that choice, the optional path segment of EST for instance (Section 3.2.2 of {{RFC7030}}), and such a name is not the Target.
 * Substitution of the response.
-  In Retrieval, the CAS can return a container of its own making, sealed to CEKpub, which it saw in the request, or the Secret Vault's container for another request.
-  The second was sealed to another CEK and cannot be unsealed.
-  The first unseals, and the Attester then holds a credential of the CAS's choosing, not the one the Secret Vault released, which the CAS cannot read.
-  What follows depends on the Credential Type: with an API key, the Attester's calls then run under the account the CAS chose.
-  This architecture accepts that risk.
+  In Retrieval, the CAS can try to return a container of its own making, sealed to CEKpub (which it saw in the request), or a Secret Vault's container from another request.
+  A container from another request fails signature verification because `cek_pub` and `aad` do not match the request, and cannot be unsealed under CEKpri.
+  A container forged by the CAS, or returned by a Secret Vault the Attester does not trust, fails `signature` verification against the Attester's configured Secret Vault verification keys or PKIX trust anchors before CEKpri is used ({{container}}).
+  Only if a deployment omits Secret Vault verification material (unauthenticated Retrieval) can the CAS substitute a container of its choosing, which is why {{container}} prohibits unauthenticated Retrieval for bearer tokens, private keys, pre-shared keys, and any other secret whose substitution would compromise the Attester.
 * The choice of Verifier in the Passport model.
   The CAS Server chooses the Verifier it sends Evidence to, and relays the Attestation Results.
   A RATS Relying Party MUST accept Attestation Results only from a Verifier it trusts, and MUST check that the freshness input they report equals its own recomputation of the binding ({{binding}}).
