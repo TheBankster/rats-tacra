@@ -565,6 +565,10 @@ To preserve Design Goal 7 (Secret Vaults transparent to the Attester) and Design
 Secret Vault verification material (public keys, trust anchors, and identity constraints) MUST be part of the software or configuration that the Evidence attests (for example, measured image or attested configuration).
 Where a deployment supplies or modifies that verification material through an input not covered by the Evidence, whoever controls that input can replace the key or anchor and sign a container of its own ({{untrusted-cas}}).
 
+Validation per {{RFC5280}} depends on the current time.
+Where the Attester's clock is an input that the Evidence does not cover ({{freshness-kind}}), the party that sets it can make an expired certificate validate again, and the Attester does not fetch revocation status (Goal 8).
+On such platforms, a deployment retires a container-signing key by updating the verification material (public keys or trust anchors) that the Evidence attests.
+
 When Retrieval is used to release bearer tokens, private keys, pre-shared keys, or any other secret whose substitution by the CAS would compromise the Attester (such as a key-encryption key), the Secret Vault MUST include `signature` and the Attester MUST hold attested Secret Vault verification material and verify `signature`.
 Unauthenticated Retrieval (omitting `signature` and Secret Vault verification material) MUST NOT be used for secrets; it is restricted to public material whose authenticity the Attester verifies independently (for example, a public certificate chaining to a trusted CA).
 
