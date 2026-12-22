@@ -573,7 +573,7 @@ The Attester, through its Credential Acquisition Interface, MUST perform the fol
 1. Before opening `ciphertext` with CEKpri, refuse a container whose `aad` does not name its Target, its freshness element and its Credential Hint, or whose `suite` it does not support.
 2. When Secret Vault verification material is configured, before opening `ciphertext` with CEKpri, refuse a container that omits `signature`, uses an unsupported or unconfigured `alg`, fails `x5c` validation (including its identity constraint), or fails signature verification over `sig_input`.
 3. Only after steps 1 and 2 pass, unseal `ciphertext` using CEKpri.
-4. When no Secret Vault verification material is configured (unauthenticated Retrieval), refuse any `credential-item` in the unsealed bundle that carries a secret (including `psk`, `api-key`, `jwt`, `wit`, or an `x509` or `wic` item with `format` `pkcs8`), since `Credential Type` `x509` or `wic` alone does not indicate before unsealing whether a private key item is inside.
+4. When no Secret Vault verification material is configured (unauthenticated Retrieval), refuse any `credential-item` in the unsealed bundle that carries a secret (including `psk`, `api-key`, `jwt`, or an item with `format` `pkcs8`), since `Credential Type` `x509`, `wic`, or `wit` alone does not indicate before unsealing whether a private key item is present.
 
 The Secret Vault's container for another request fails step 2 (because `cek_pub` and `aad` do not match) and cannot be unsealed under CEKpri.
 A container sealed by the CAS to CEKpub fails step 2 when verification material is configured, because the CAS does not possess the Secret Vault's container-signing key ({{untrusted-cas}}).
