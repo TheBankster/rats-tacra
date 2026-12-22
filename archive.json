@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-17T04:12:35.578410+00:00",
+  "timestamp": "2026-12-22T05:04:51.016227+00:00",
   "repo": "TheBankster/rats-tacra",
   "labels": [
     {
@@ -737,9 +737,24 @@
       "labels": [],
       "body": "HPKE **base mode** seals to `CEKpub` with no sender authentication. The CAS sees `CEKpub` and can seal its own bundle. The Attester\u2019s AAD checks (Target, freshness, hint) pass. For an API key, the Attester then acts as the CAS\u2019s account.\n\nThat is not \u201cthe CAS cannot read the secret.\u201d It is **the CAS can choose the secret**. Goal 10 only covers confidentiality.\n\nSECDIR and RATS security review will not accept \u201cthis architecture accepts that risk\u201d for a credential-issuance architecture unless the remaining use is explicitly \u201cpublic certificates only.\u201d Bearer retrieval is in scope.\n\n**Fix:** Authenticate the sealer: HPKE Auth mode, a vault signature over the container, or a MAC under a key the Attester can derive from attested AR. Give the Attester a way to know *who* sealed. If that is impossible under Goal 8 (no network, no RP identity), say Retrieval of bearer secrets is not a goal, and restrict Retrieval to public PoP material.",
       "createdAt": "2026-10-31T18:44:52Z",
-      "updatedAt": "2026-10-31T18:44:52Z",
+      "updatedAt": "2026-12-21T14:35:14Z",
       "closedAt": null,
-      "comments": []
+      "comments": [
+        {
+          "author": "swethas1992",
+          "authorAssociation": "NONE",
+          "body": "Is anyone actively drafting the `-04` fix for this yet? If not, I would like to take ownership of `#33` and put together a spec PR (Sections 4.6, 5.1, and 7.2) ahead of IETF 128.\n\nQuick design note before I write text: since Section 4.6 already targets `MLKEM768-P256` (`[HPKE-PQ]`), HPKE Auth mode (`mode_auth`) will not work for PQC/hybrid KEMs because they do not support DH-based `AuthEncap`. Authenticating the sealed container with a Secret Vault signature (over `suite`, `enc`, `ciphertext`, and `aad`, verified against a configured Vault trust anchor or cert chain under Goal 8) keeps both classical and `MLKEM768-P256` suites supported and also covers the `kek` case in `#41`.\n\nIf someone already has `#33` in progress, I can take `#37` + `#32` (Privacy Considerations and the RFC 9334 \u00a712.2 / CMW gap) instead.",
+          "createdAt": "2026-12-21T11:22:09Z",
+          "updatedAt": "2026-12-21T11:22:09Z"
+        },
+        {
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "body": "Adding Serhii as FYI.\r\n\r\nAll PRs are welcome at this time.\r\n\r\nOn Mon, Dec 21, 2026 at 3:22\u202fAM Swetha Srinivasan ***@***.***>\r\nwrote:\r\n\r\n> *swethas1992* left a comment (TheBankster/rats-tacra#33)\r\n> <https://github.com/TheBankster/rats-tacra/issues/33#issuecomment-7910395513>\r\n>\r\n> Is anyone actively drafting the -04 fix for this yet? If not, I would\r\n> like to take ownership of #33 and put together a spec PR (Sections 4.6,\r\n> 5.1, and 7.2) ahead of IETF 128.\r\n>\r\n> Quick design note before I write text: since Section 4.6 already targets\r\n> MLKEM768-P256 ([HPKE-PQ]), HPKE Auth mode (mode_auth) will not work for\r\n> PQC/hybrid KEMs because they do not support DH-based AuthEncap.\r\n> Authenticating the sealed container with a Secret Vault signature (over\r\n> suite, enc, ciphertext, and aad, verified against a configured Vault\r\n> trust anchor or cert chain under Goal 8) keeps both classical and\r\n> MLKEM768-P256 suites supported and also covers the kek case in #41.\r\n>\r\n> If someone already has #33 in progress, I can take #37 + #32 (Privacy\r\n> Considerations and the RFC 9334 \u00a712.2 / CMW gap) instead.\r\n>\r\n> \u2014\r\n> Reply to this email directly, view it on GitHub\r\n> <https://github.com/TheBankster/rats-tacra/issues/33?email_source=notifications_author&email_token=AKPG2YHTWOVL26U7EVJQWQL57EBXNBFGORXXA2LDOOJIFJLWMFWHKZNKGEZTKNBRGIYTMMRSUR2HS4DFVJZGK4DPONUXI33SPGBKK5TBNR2WLKRWGEZTQNBWHA4DENVEOR4XAZNFNFZXG5LFVJQXI5DSNFRHK5DFOOKIFJLWMFWHKZNEORZHKZNENZQW2ZN3ORUHEZLBMRPXAYLSORUWG2LQMFXHIX3BMN2GS5TJOR4YFJLWMFWHKZNEORZHKZNENZQW2ZNOO5QXIY3IL5QWG5DJOZUXI6MCUV3GC3DVMWSWS43TOVS2I3TBNVS2W5DIOJSWCZC7OR4XAZMCUV3GC3DVMWUDEMZSGQ3DMNBTURXGC3LFVBQWG5DPOJPWSZFMON2WE2TFMN2F65DZOBS2YSLTON2WKQ3PNVWWK3TUU52HE2LHM5SXFJTDOJSWC5DF&notification_id=%2FTheBankster%2Frats-tacra%2Fissues%2F33%23issuecomment-7910395513#issuecomment-7910395513>\r\n> or unsubscribe\r\n> <https://github.com/notifications/unsubscribe-auth/AKPG2YFUPNINXIBYR7GHCD357EBXNBFGORXXA2LDOOJIFJLWMFWHKZNKGEZTKNBRGIYTMMRSUR2HS4DFVJZGK4DPONUXI33SPGBKK5TBNR2WLKRWGEZTQNBWHA4DENVEOR4XAZNFNFZXG5LFVJQXI5DSNFRHK5DFOOKIFJLWMFWHKZNEORZHKZNENZQW2ZN3ORUHEZLBMRPXAYLSORUWG2LQMFXHIX3BMN2GS5TJOR4YFJLWMFWHKZNEORZHKZNENZQW2ZNOO5QXIY3IL5QWG5DJOZUXI6MCUV3GC3DVMWSWS43TOVS2I3TBNVS2W5DIOJSWCZC7OR4XAZMCUV3GC3DVMWUDEMZSGQ3DMNBTURXGC3LFVBQWG5DPOJPWSZFMON2WE2TFMN2F65DZOBS2YSLTON2WKQ3PNVWWK3TUU52HE2LHM5SXFJTDOJSWC5DF>\r\n> .\r\n> You are receiving this email because you authored the thread.\r\n>\r\n> Triage notifications on the go with GitHub Mobile for iOS\r\n> <https://apps.apple.com/app/apple-store/id1477376905?ct=notification-email&mt=8&pt=524675>\r\n> or Android\r\n> <https://play.google.com/store/apps/details?id=com.github.android&referrer=utm_campaign%3Dnotification-email%26utm_medium%3Demail%26utm_source%3Dgithub>\r\n> .\r\n>\r\n>\r\n",
+          "createdAt": "2026-12-21T14:35:13Z",
+          "updatedAt": "2026-12-21T14:35:13Z"
+        }
+      ]
     },
     {
       "number": 34,
@@ -4472,6 +4487,123 @@
               "updatedAt": "2026-12-08T15:51:49Z"
             }
           ]
+        }
+      ]
+    },
+    {
+      "number": 42,
+      "id": "PR_kwDOULZBls8AAAABYwZPmA",
+      "title": "Bind the list of acceptable algorithms, and let the Attester choose from it",
+      "url": "https://github.com/TheBankster/rats-tacra/pull/42",
+      "state": "OPEN",
+      "author": "nikolaichuk7",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "TWI-Unified-Model/tacra#55: the downgrade that the review of TWI-Unified-Model/spiffe-spire#9 raised.\n\nThe list of the algorithms that the Credential Authority or Secret Vault accepts reaches the Attester through the CAS. The CAS can remove the stronger algorithms or reorder the list, the Attester then uses a weaker algorithm, and the Relying Party gets an algorithm that it accepts and cannot tell.\n\nThis change:\n\n- makes the list the fourth value of the binding, each name with its length, in the order of the list;\n- states the order of the list, which is the preference of the party that accepts the algorithms, and the rule of choice: the Attester uses the first algorithm of the list that it supports;\n- has the Relying Party recompute the binding over the list as it returns it, so that a request made under a changed list is refused; a list that changes between the two calls of an exchange fails that exchange, and the Attester can initiate again;\n- adds the attack to the trust model, with what remains: an Attester that supports fewer algorithms uses a later entry of the list, which the Relying Party sees from the CSR or CEKpub.\n\nIt does not add a value for what the Attester supports: that is a property of the software that the Evidence attests. The encoding of the list and the failure on a changed list follow the comment of @swethas1992 in TWI-Unified-Model/tacra#55.\n\nThe text builds with kramdown-rfc and xml2rfc as master does, with the same messages.\n\nAfter this is decided, the EST profile and the code of the proof of concept follow. The profile says that the Attester generates its key \"for one of\" the algorithms, and it names the method of the binding.\n",
+      "createdAt": "2026-12-21T16:34:16Z",
+      "updatedAt": "2026-12-21T17:15:15Z",
+      "baseRepository": "TheBankster/rats-tacra",
+      "baseRefName": "master",
+      "baseRefOid": "a20533e70282de70919582fe97fc47d193502929",
+      "headRepository": "nikolaichuk7/rats-tacra",
+      "headRefName": "serhii/bind-acceptable-algorithms",
+      "headRefOid": "2797582c0cea878985ddaea09fb4b1a4585103ce",
+      "closedAt": null,
+      "mergedAt": null,
+      "mergedBy": null,
+      "mergeCommit": null,
+      "comments": [
+        {
+          "author": "swethas1992",
+          "authorAssociation": "NONE",
+          "body": "Reviewed the Section 4.5 and 7.2 changes; the len32(acceptable) encoding, mid-flight list change handling, and the note on unattested inputs restricting what the Attester supports all look clean.  ",
+          "createdAt": "2026-12-21T17:15:14Z",
+          "updatedAt": "2026-12-21T17:15:14Z"
+        }
+      ],
+      "reviews": []
+    },
+    {
+      "number": 43,
+      "id": "PR_kwDOULZBls8AAAABYw_lmw",
+      "title": "Authenticate Retrieval container with Secret Vault signature (#33)",
+      "url": "https://github.com/TheBankster/rats-tacra/pull/43",
+      "state": "OPEN",
+      "author": "swethas1992",
+      "authorAssociation": "NONE",
+      "assignees": [],
+      "labels": [],
+      "body": "Closes #33.\n\nAdds origin authentication to the Retrieval container so an untrusted CAS cannot substitute a container of its own choosing when sealing to `CEKpub` (covering bearer tokens, private keys, PSKs, and the `kek` case in #41).\n\nChanges in `draft-novak-rats-tacra.md`:\n- Keeps HPKE in base mode (Section 5.1.1 of RFC 9180) and authenticates the sealer with a Secret Vault signature instead of HPKE `mode_auth`, since post-quantum and hybrid KEMs (`MLKEM768-P256` in `[HPKE-PQ]`) do not support DH-based `AuthEncap`.\n- Extends `encrypted-credential-bundle` CDDL in Section 4.6 with `? signature: container-signature` (`alg`, `sig`, optional `kid`, optional `.b64u` leaf-first `x5c`) and defines `sig_input` using Section 4.5's `len32` prefix encoding over label `tacra container-sig v1`, `alg`, `cek_pub`, and the JCS serialization (RFC 8785) of the bundle without `signature`. Binding `cek_pub` catches cross-request replay before HPKE decryption.\n- Makes `ES256` (RFC 7518 Section 3.4) mandatory to implement and allows other IANA JWS algorithms, including ML-DSA.\n- Preserves Design Goal 8 by provisioning Secret Vault verification material out of band (raw public keys or PKIX trust anchors with `x5c` for signing-key rotation without reconfiguring Attesters) and requiring verification before unsealing `ciphertext` with `CEKpri`.\n- Prohibits unauthenticated Retrieval for secrets (restricting it to public material the Attester verifies independently) and updates Sections 4.4, 4.7, 5.3, and 7.2 (\"Substitution of the response\") to match.\n\nChecked against #42 (no overlapping lines or conflicts). Verified locally with `kramdown-rfc`, `xml2rfc` (TXT and HTML render with no new warnings beyond the pre-existing `RFC9334` note on `master`), and `cddlc` on the updated CDDL.\n\ncc @nikolaichuk7",
+      "createdAt": "2026-12-21T17:09:08Z",
+      "updatedAt": "2026-12-22T03:00:51Z",
+      "baseRepository": "TheBankster/rats-tacra",
+      "baseRefName": "master",
+      "baseRefOid": "a20533e70282de70919582fe97fc47d193502929",
+      "headRepository": "swethas1992/rats-tacra",
+      "headRefName": "fix/retrieval-container-auth",
+      "headRefOid": "6f6d3efce488849ad5b2ba7972cab91678db88ad",
+      "closedAt": null,
+      "mergedAt": null,
+      "mergedBy": null,
+      "mergeCommit": null,
+      "comments": [
+        {
+          "author": "swethas1992",
+          "authorAssociation": "NONE",
+          "body": "Good catches, all addressed now, thanks for the quick review :\n\n- Answered Goal 7 in Sections 4.4 and 4.6 (PKIX trust anchor + `x5c` keeps Secret Vault instances and key rotations transparent to the Attester), qualified the Section 7.2 intro, and noted the Secret Vault bound under Redirection.\n- Required Secret Vault verification material to be part of what the Evidence attests, noting the unattested-input risk in Sections 4.6 and 7.2.\n- Split the `x509`/`wic` secret check: verify `signature` before unsealing when verification material is configured, and refuse secret `credential-item` entries (including `pkcs8`) after unsealing when unconfigured.\n- Made an `x5c` leaf identity constraint required with a PKIX trust anchor (unless the anchor is dedicated to Secret Vault container-signing keys).\n\nRe-checked with `kramdown-rfc`, `xml2rfc`, and `cddlc`. Aligning the PoC `container` module once the text settles makes sense.",
+          "createdAt": "2026-12-21T18:05:52Z",
+          "updatedAt": "2026-12-21T18:05:52Z"
+        },
+        {
+          "author": "nikolaichuk7",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Read f74a8c1: every point of the review is answered as I meant it. With #42 it still joins cleanly, and the text with both builds without a new warning.\n\nOne detail in step 4: it lists `wit` among the items that carry a secret. By the note in \"Conventions and Definitions\" a WIT requires key confirmation and is a proof-of-possession credential, as `x509` and `wic` are, so a `wit` item is not a secret by itself.\n\nOne place outside this document follows after this lands: the EST profile says of the origin of the container that it accepts that risk.",
+          "createdAt": "2026-12-21T19:08:23Z",
+          "updatedAt": "2026-12-21T19:08:23Z"
+        },
+        {
+          "author": "swethas1992",
+          "authorAssociation": "NONE",
+          "body": "Good catch, fixed in `228bee2` (`wit` moved out of the bearer-secret list and grouped with `x509` and `wic` for `pkcs8` private-key items). Once this lands, I can send the matching follow-up PR to `lamps-tacra-est` as well.",
+          "createdAt": "2026-12-22T01:11:13Z",
+          "updatedAt": "2026-12-22T01:11:13Z"
+        },
+        {
+          "author": "nikolaichuk7",
+          "authorAssociation": "COLLABORATOR",
+          "body": "I implemented the signature of this section in the `container` module of the proof of concept from the text at 228bee2, to check that it can be followed octet for octet. It can. For both suites the module and a separate script, which computes `bundle_body` and `sig_input` from the JSON on the wire, arrive at the same octets, and `openssl` verifies the two signatures. The two test vectors can go into the module when it is aligned after this text is decided.\n\nThe implementation needed one input that the text does not give: the time. Validation per RFC 5280 reads the current time and checks that the validity period of each certificate includes it (Sections 6.1.1 and 6.1.3), and the Freshness Kind section already notes that in many TEEs a clock is available only outside the TEE. In my test a leaf certificate that expired a day ago is refused at the present time and validates again with the time set 36 hours back. With Goal 8, the Attester does not fetch a revocation status, and the container does not carry one.\n\nSo on such a platform the validity period does not retire a container-signing key. A sentence next to the one on unattested inputs would say it, for instance:\n\n> Validation per {{RFC5280}} depends on the current time. Where the clock of the Attester is an input that the Evidence does not cover ({{freshness-kind}}), the party that sets it can make a certificate that has expired validate again, and the Attester does not learn of a revocation (Goal 8). A deployment retires a container-signing key by changing the trust anchors that the Evidence attests.",
+          "createdAt": "2026-12-22T02:15:44Z",
+          "updatedAt": "2026-12-22T02:15:44Z"
+        },
+        {
+          "author": "swethas1992",
+          "authorAssociation": "NONE",
+          "body": "Great to hear both suites matched octet for octet against `openssl`. Added the clock-dependence and attested key-retirement note in `6f6d3ef` (broadened slightly to cover both pinned public keys and trust anchors).",
+          "createdAt": "2026-12-22T02:26:14Z",
+          "updatedAt": "2026-12-22T02:26:14Z"
+        },
+        {
+          "author": "swethas1992",
+          "authorAssociation": "NONE",
+          "body": "Also ran a standalone check of `6f6d3ef` using Go 1.27 (`crypto/hpke` + `crypto/mldsa`) cross-checked from raw wire JSON with a separate Python + OpenSSL 3.0.13 script:\n\n- Both HPKE suites (`DHKEM(P-256, HKDF-SHA256)` with 91-byte SPKI `cek_pub`, and `MLKEM768-P256` with 1249-byte encapsulation key) round-trip cleanly with `ES256` (64-byte `R||S`, leaf-first `.b64u` `x5c` chain verified via `openssl verify` and `openssl dgst -sha256 -verify`) and `ML-DSA-65` (RFC 9964 / FIPS 204, 1952-byte pubkey, 3309-byte sig). JCS `bundle_body` and `len32`-framed `sig_input` match octet for octet across both implementations.\n- Verified fail-closed behavior across the 4-step ordering: Step 1 (`aad` / suite mismatch) and Step 2 (missing `signature`, CAS-forged container, cross-request replay under a different `cek_pub`, `alg` downgrade, `ciphertext` tamper, DER instead of `R||S`, missing `digitalSignature` KeyUsage, SAN/EKU mismatch, expired leaf) all reject before `CEKpri` is touched; Step 4 refuses `psk`, `api-key`, `jwt`, and `pkcs8` items under unauthenticated Retrieval while allowing public-only `x509`/`wic`/`wit`.\n- Reproduced the expired-leaf clock-rollback case as well, matching the note added in `6f6d3ef`. No further spec gaps turned up in the test matrix.",
+          "createdAt": "2026-12-22T03:00:51Z",
+          "updatedAt": "2026-12-22T03:00:51Z"
+        }
+      ],
+      "reviews": [
+        {
+          "id": "PRR_kwDOULZBls8AAAABgDCmdg",
+          "commit": {
+            "abbreviatedOid": "605b4b9"
+          },
+          "author": "nikolaichuk7",
+          "authorAssociation": "COLLABORATOR",
+          "state": "COMMENTED",
+          "body": "Thank you for the cc, and for the review of #42.\n\nI read this as one piece of the whole exchange. With #42 and this change, Retrieval is protected in both directions. The Secret Vault knows the Attester from the Evidence and the binding, which with #42 covers the list of suites. The Attester knows the Secret Vault from the signature, which covers CEKpub and, through the bundle, the suite, the Target, the freshness element and the Credential Hint, and which it checks before it uses CEKpri. The two changes do not touch the same lines, and the text with both builds without a new warning.\n\nWhat is new is the anchor of the second direction: a key or a trust anchor of the Secret Vault that the Attester holds. Until now the text did not give the Attester anything about the parties behind the CAS, and three places rest on that:\n\n1. **Goal 7** and its paragraph in \"Architecture Meeting Design Goals\": Secret Vaults are supported transparently to the Attester. The change argues Goal 8; I think that Goal 7 is the one to answer, and that the trust anchor with `x5c` is the answer: the Attester holds an anchor, and a Secret Vault under it can change.\n2. **The first paragraph of Section 7.2**: the Attester need not know what the entities behind the CAS are.\n3. **The redirection entry of Section 7.2**: the CAS Server chooses the RATS Relying Party. For a signed container that choice is now bounded by the keys that the Attester holds.\n\nThe anchor itself comes from \"runtime configuration or measured image configuration\". An input that the Evidence does not cover is the case of the last sentence of the downgrade entry in #42: whoever controls it replaces the key and signs a container of its own. I suggest that the verification material be part of what the Evidence attests.\n\nTwo points inside Section 4.6:\n\n- Step 2 requires the signature \"when the requested Credential Type carries a secret\". A bundle of type `x509` or `wic` may carry the private key as a second item of that type, so the type does not tell the Attester, before it opens the container, whether a secret is inside. Its configuration does: with verification material the signature is required; without it the Attester does not accept an item that is a secret.\n- The identity constraint on `x5c` is \"any configured\" one. Under a trust anchor that issues other certificates, every holder of a certificate that authorizes digital signatures can then sign a container. I suggest that the constraint be required with a trust anchor.\n\nFor the code of the proof of concept (TWI-Unified-Model/tacra): the `container` module already opens an optional `origin` member, an ECDSA P-256 signature in ASN.1 form over length-prefixed values; its name, its encoding and its signed input differ from this text. The signature belongs where the Secret Vault seals. In the demonstration the Server reads a HashiCorp Vault and seals itself, so a signature made on that path would be the signature of the conduit. After the text is decided I can bring the module in line with it.",
+          "createdAt": "2026-12-21T17:49:58Z",
+          "updatedAt": "2026-12-21T17:49:58Z",
+          "comments": []
         }
       ]
     }
