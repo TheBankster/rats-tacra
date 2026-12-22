@@ -385,10 +385,10 @@ The Evidence of a credential-acquisition exchange MUST carry a digest of four va
 The digest is computed over the octet string
 
 ~~~
-binding_input = len32(freshness)  || freshness
-             || len32(target)     || target
-             || len32(subject)    || subject
-             || len32(acceptable) || acceptable
+binding_input = len32(freshness) || freshness
+             || len32(target)    || target
+             || len32(subject)   || subject
+             || len32(ciphers)   || ciphers
 ~~~
 
 where:
@@ -397,7 +397,7 @@ where:
 * `freshness` is the freshness element; a timestamp is an 8-octet big-endian unsigned count of seconds since 1970-01-01T00:00:00Z;
 * `target` is the Target octet string; it is not recoded or normalized when the digest is computed: the octets the Attester bound are the octets the RATS Relying Party recomputes over;
 * `subject` is, for Enrollment, the DER encoding of the CSR; for Retrieval, CEKpub in the encoding the Credential Acquisition Mechanism carries it in, which the protocol profile specifies.
-* `acceptable` is the list of acceptable algorithms: for each algorithm, in the order of the list, `len32(name) || name`, where `name` is the name of the algorithm in the octets the Credential Acquisition Mechanism carries it in, which the protocol profile specifies; a name is not recoded or normalized, and the list is not reordered.
+* `ciphers` is the list of acceptable algorithms: for each algorithm, in the order of the list, `len32(name) || name`, where `name` is the name of the algorithm in the octets the Credential Acquisition Mechanism carries it in, which the protocol profile specifies; a name is not recoded or normalized, and the list is not reordered.
 
 The length prefixes make the encoding unambiguous: no two different sequences of values produce the same octets.
 The digest is SHA-512 ({{RFC6234}}) where the freshness input is 64 octets, e.g., REPORT_DATA of AMD SEV-SNP and REPORTDATA of Intel TDX.
@@ -407,7 +407,7 @@ A configured target name that is not already an octet string, such as a URI type
 The RATS Relying Party applies that same rule to the Target in its policy.
 Look-alike Unicode strings remain distinct Targets; a profile that uses DNS names specifies how those names are prepared.
 
-The list of acceptable algorithms is in the order of preference of the Credential Authority or Secret Vault that accepts them.
+The list of acceptable algorithms is in the order of preference of the Credential Authority or Secret Vault that accepts them, the most preferred algorithm first.
 The Attester MUST generate the CSK or the CEK for the first algorithm of the list that it supports, and MUST NOT continue the exchange when it does not support any of them.
 The list reaches the Attester through the CAS, which carries it and does not choose from it.
 
@@ -588,8 +588,8 @@ Returns:
     * Freshness Handle, when the Freshness Kind is `present-nonce` or `present-epoch`
     * Lifetime of the Freshness Handle, when one is returned (optional, {{freshness-kind}})
     * Maximum Evidence age, when the Freshness Kind is `absent-timestamp` (optional, {{freshness-kind}})
-    * The signature algorithms the Credential Authority accepts for the CSK, in its order of preference, when the Credential Acquisition Mode is Enrollment
-    * The HPKE suites of the container ({{container}}) the Secret Vault accepts, in its order of preference, when the Credential Acquisition Mode is Retrieval
+    * The signature algorithms the Credential Authority accepts for the CSK, in its order of preference, the most preferred first, when the Credential Acquisition Mode is Enrollment
+    * The HPKE suites of the container ({{container}}) the Secret Vault accepts, in its order of preference, the most preferred first, when the Credential Acquisition Mode is Retrieval
 * On failure: enumerated reason for failure, such as:
     * Invalid Target
     * Unsupported Target
@@ -667,7 +667,7 @@ The typical invocation flow is:
     * Freshness kind of `absent-timestamp`: a timestamp from a trusted clock ({{RFC9334}}, Section 10.1)
     * Freshness kind of `absent-epoch`: the locally held epoch marker
     * Freshness kind of `absent-none`: empty (no freshness claim)
-    * In all cases, the keys are of the first algorithm of the list returned in step 1 that the Platform Plug-in supports, and the binding covers the CSR (enrollment) or CEKpub (retrieval) and that list
+    * In all cases, the keys correspond to the first algorithm of the list returned in step 1 that the Platform Plug-in supports, and the binding covers the CSR (enrollment) or CEKpub (retrieval) and that list
 3. CAAPI: Depending on which Credential Acquisition Mode is returned, either
     * Enroll-Credential(Target, Credential Type, Credential Hint, freshness element, CSR, Evidence)
     * Retrieve-Credential(Target, Credential Type, Credential Hint, freshness element, CEKpub, Evidence)
@@ -756,7 +756,7 @@ The various attacks the CAS is capable of and their mitigations are listed below
 * Downgrade of an algorithm.
   The list of acceptable algorithms reaches the Attester through the CAS, which can remove the stronger algorithms from it, reorder it, or pass on a single algorithm of its own choice.
   The Attester binds the list as it received it and uses the first algorithm of it that it supports, and the RATS Relying Party recomputes the binding over the list as it returns it ({{binding}}).
-  A request made under a changed list is therefore refused, as a request with a substituted value is.
+  A request made under a changed list is therefore refused, as is a request with a substituted value.
   What an Attester supports is a property of the software its Evidence attests.
   An Attester that does not support the first algorithm of the list uses a later one; the RATS Relying Party sees which from the CSR or CEKpub, and its policy decides whether to accept it.
   Where a deployment lets an input that the Evidence does not cover restrict what the Attester supports, the party that controls that input has that same effect.
