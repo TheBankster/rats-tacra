@@ -599,7 +599,7 @@ Returns:
     * Server error: server too busy; try again later
     * Server error: server unreachable
 
-The list of signature algorithms or of HPKE suites is the fourth value of the binding ({{binding}}): the Attester chooses from it, and the CAS does not.
+The list of signature algorithms or of HPKE suites is the fourth value of the binding ({{binding}}): the Attester chooses from it, and the CAS cannot tamper with it.
 
 ## Enroll-Credential
 
@@ -755,11 +755,13 @@ The various attacks the CAS is capable of and their mitigations are listed below
   If the CAS changes a request by modifying its Target, CSR, CEKpub, or freshness element, that request would be refused by the RATS Relying Party: the digest the RATS Relying Party recomputes no longer equals the one the Verifier read from the Evidence ({{binding}}).
 * Downgrade of an algorithm.
   The list of acceptable algorithms reaches the Attester through the CAS, which can remove the stronger algorithms from it, reorder it, or pass on a single algorithm of its own choice.
-  The Attester binds the list as it received it and uses the first algorithm of it that it supports, and the RATS Relying Party recomputes the binding over the list as it returns it ({{binding}}).
+  The Attester binds the list as it received it and uses the first algorithm that it supports, and the RATS Relying Party recomputes the binding over the list as it returns it ({{binding}}).
   A request made under a changed list is therefore refused, as is a request with a substituted value.
-  What an Attester supports is a property of the software its Evidence attests.
+  What an Attester supports is a property of the software its Evidence attests, or of its runtime configuration.
+  That configuration comes from the control plane, which is not trusted.
+  A control plane that removes the stronger algorithms from that configuration makes the Attester use a weaker algorithm that the RATS Relying Party still accepts.
+  The Evidence therefore needs to attest that configuration as well.
   An Attester that does not support the first algorithm of the list uses a later one; the RATS Relying Party sees which from the CSR or CEKpub, and its policy decides whether to accept it.
-  Where a deployment lets an input that the Evidence does not cover restrict what the Attester supports, the party that controls that input has that same effect.
 * Substitution of the Attester.
   The CAS can replace the Evidence the Attester supplied with Evidence from a platform of its choosing.
   It obtains nothing for the Attester's keys:
