@@ -552,7 +552,8 @@ where:
 * `cek_pub` is the CEKpub octet string of the Retrieve-Credential request, in the exact encoding bound in {{binding}};
 * `bundle_body` is the JCS serialization ({{RFC8785}}) of the `encrypted-credential-bundle` object with the `signature` member omitted.
 
-Binding `cek_pub` into `sig_input` ties the Secret Vault's signature directly to the Attester's ephemeral key before decryption, preventing a CAS from replaying a signed container addressed to another Attester under a shared Target and epoch.
+Binding `cek_pub` into `sig_input` ties the Secret Vault's signature to the Attester's specific ephemeral key.
+A container sealed and signed for a different CEKpub therefore fails signature verification before decryption, even when its `aad` matches.
 `kid`, when present, identifies the Secret Vault's verification key.
 `x5c`, when present, carries a leaf-first PKIX certificate chain ({{RFC5280}}) whose leaf public key corresponds to the signing key, with each DER certificate encoded using `.b64u`.
 
@@ -569,7 +570,9 @@ Validation per {{RFC5280}} depends on the current time.
 Where the Attester's clock is an input that the Evidence does not cover ({{freshness-kind}}), the party that sets it can make an expired certificate validate again, and the Attester does not fetch revocation status (Goal 8).
 On such platforms, a deployment retires a container-signing key by updating the verification material (public keys or trust anchors) that the Evidence attests.
 
-When Retrieval is used to release bearer tokens, private keys, pre-shared keys, or any other secret whose substitution by the CAS would compromise the Attester (such as a key-encryption key), the Secret Vault MUST include `signature` and the Attester MUST hold attested Secret Vault verification material and verify `signature`.
+When Retrieval releases bearer tokens, private keys, pre-shared keys, or any other secret whose substitution by the CAS would compromise the Attester (such as a key-encryption key), the Secret Vault MUST include `signature`.
+The Attester MUST hold attested Secret Vault verification material and MUST verify `signature` before unsealing the ciphertext with CEKpri.
+This authenticates that the container was sealed by the Secret Vault rather than forged by the CAS to the Attester's CEKpub.
 Unauthenticated Retrieval (omitting `signature` and Secret Vault verification material) MUST NOT be used for secrets; it is restricted to public material whose authenticity the Attester verifies independently (for example, a public certificate chaining to a trusted CA).
 
 The Attester, through its Credential Acquisition Interface, MUST perform the following checks in order:
@@ -579,8 +582,8 @@ The Attester, through its Credential Acquisition Interface, MUST perform the fol
 3. Only after steps 1 and 2 pass, unseal `ciphertext` using CEKpri.
 4. When no Secret Vault verification material is configured (unauthenticated Retrieval), refuse any `credential-item` in the unsealed bundle that carries a secret (including `psk`, `api-key`, `jwt`, or an item with `format` `pkcs8`), since `Credential Type` `x509`, `wic`, or `wit` alone does not indicate before unsealing whether a private key item is present.
 
-The Secret Vault's container for another request fails step 2 (because `cek_pub` and `aad` do not match) and cannot be unsealed under CEKpri.
-A container sealed by the CAS to CEKpub fails step 2 when verification material is configured, because the CAS does not possess the Secret Vault's container-signing key ({{untrusted-cas}}).
+A container that the Secret Vault sealed for a different request fails step 1 when its `aad` differs; when its `aad` matches, it fails step 2 where verification material is configured (because `cek_pub` does not match) and fails to unseal under CEKpri in any case.
+A container sealed by the CAS to the Attester's CEKpub fails step 2 when verification material is configured, because the CAS does not possess the Secret Vault's container-signing key ({{untrusted-cas}}).
 
 CEKpub travels in the encoding its KEM defines, and those octets are the subject of the binding ({{binding}}).
 For a Diffie-Hellman KEM that is the DER encoding of a SubjectPublicKeyInfo ({{RFC5280}}).
@@ -824,7 +827,7 @@ The various attacks the CAS is capable of and their mitigations are listed below
     For authenticated Retrieval, the CAS Server's choice of Secret Vault is bounded by the Secret Vault verification keys or PKIX trust anchors and identity constraints the Attester holds ({{container}}).
 * Substitution of the response.
   In Retrieval, the CAS can try to return a container of its own making, sealed to CEKpub (which it saw in the request), or a Secret Vault's container from another request.
-  A container from another request fails signature verification because `cek_pub` and `aad` do not match the request, and cannot be unsealed under CEKpri.
+  A container from another request fails step 1 when its `aad` differs; when its `aad` matches, it fails signature verification before decryption where verification material is configured (because `cek_pub` does not match), and fails to unseal under CEKpri in any case.
   A container forged by the CAS, or returned by a Secret Vault the Attester does not trust, fails `signature` verification against the Attester's attested Secret Vault verification keys or PKIX trust anchors and identity constraints before CEKpri is used ({{container}}).
   Where a deployment lets an input that the Evidence does not cover supply or modify that verification material, the party that controls that input can substitute a key and sign a container of its own.
   Only if a deployment omits Secret Vault verification material (unauthenticated Retrieval) can the CAS substitute a container of its choosing, which is why {{container}} prohibits unauthenticated Retrieval for bearer tokens, private keys, pre-shared keys, and any other secret whose substitution would compromise the Attester (and requires the Attester to refuse secret items after unsealing when no verification material is configured).
