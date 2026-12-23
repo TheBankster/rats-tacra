@@ -216,7 +216,7 @@ A Freshness Handle originator SHOULD NOT set a lifetime below 60 seconds.
 A `present-nonce` Freshness Handle is unpredictable (Section 10.2 of {{RFC9334}}): its originator MUST generate it with at least 128 bits of entropy, issue it once and never reuse it.
 Its length is set by the protocol profile.
 Initiate-Credential-Acquisition takes no requested length.
-The Handle enters the Evidence through the digest ({{binding}}), not as the freshness input itself, so no platform needs a Handle of a particular size.
+The Handle enters the Evidence through the digest ({{binding}}), not as the user data itself, so no platform needs a Handle of a particular size.
 
 Under `absent-timestamp`, the RATS Relying Party accepts Evidence whose timestamp is no older than the maximum age its policy sets, and no later than its own clock by more than the skew it tolerates.
 Initiate-Credential-Acquisition MAY return that maximum age, so that the Attester knows it.
@@ -375,11 +375,12 @@ Attestation Results can reveal much about the Attester's platform (Section 11 of
 
 ## Binding Credential Keys to Evidence {#binding}
 
-The Evidence of a credential-acquisition exchange MUST carry a digest of three values in its freshness input, the field of the Evidence whose content the Attester chooses:
+The Evidence of a credential-acquisition exchange MUST carry a digest of four values in its user data, the field of the Evidence whose content the Attester chooses:
 
 1. the freshness element of the Freshness Kind ({{freshness-kind}}): the Freshness Handle for the `present-*` kinds, the locally held epoch marker for `absent-epoch`, the Attester's timestamp for `absent-timestamp`, and the empty string for `absent-none`;
 2. the Target of the corresponding Initiate-Credential-Acquisition call;
-3. the subject: for Enrollment, the CSR, which carries CSKpub and proves possession of CSKpri; for Retrieval, CEKpub.
+3. the subject: for Enrollment, the CSR, which carries CSKpub and proves possession of CSKpri; for Retrieval, CEKpub;
+4. the acceptable algorithms: the list that the corresponding Initiate-Credential-Acquisition call returned, in the order in which it returned them: for Enrollment, the signature algorithms the Credential Authority accepts for the CSK; for Retrieval, the HPKE suites the Secret Vault accepts.
 
 The digest is computed over the octet string
 
@@ -387,6 +388,7 @@ The digest is computed over the octet string
 binding_input = len32(freshness) || freshness
              || len32(target)    || target
              || len32(subject)   || subject
+             || len32(ciphers)   || ciphers
 ~~~
 
 where:
@@ -395,19 +397,25 @@ where:
 * `freshness` is the freshness element; a timestamp is an 8-octet big-endian unsigned count of seconds since 1970-01-01T00:00:00Z;
 * `target` is the Target octet string; it is not recoded or normalized when the digest is computed: the octets the Attester bound are the octets the RATS Relying Party recomputes over;
 * `subject` is, for Enrollment, the DER encoding of the CSR; for Retrieval, CEKpub in the encoding the Credential Acquisition Mechanism carries it in, which the protocol profile specifies.
+* `ciphers` is the list of acceptable algorithms: for each algorithm, in the order of the list, `len32(name) || name`, where `name` is the name of the algorithm in the octets the Credential Acquisition Mechanism carries it in, which the protocol profile specifies; a name is not recoded or normalized, and the list is not reordered.
 
 The length prefixes make the encoding unambiguous: no two different sequences of values produce the same octets.
-The digest is SHA-512 ({{RFC6234}}) where the freshness input is 64 octets, e.g., REPORT_DATA of AMD SEV-SNP and REPORTDATA of Intel TDX.
+The digest is SHA-512 ({{RFC6234}}) where the user data is 64 octets, e.g., REPORT_DATA of AMD SEV-SNP and REPORTDATA of Intel TDX.
 For a field of another size, a protocol profile specifies a hash whose output is the size of the field.
 
 A configured target name that is not already an octet string, such as a URI typed into Attester runtime configuration, is encoded once, by the rule the protocol profile sets, before it is supplied as the Target of Initiate-Credential-Acquisition, Enroll-Credential or Retrieve-Credential.
 The RATS Relying Party applies that same rule to the Target in its policy.
 Look-alike Unicode strings remain distinct Targets; a profile that uses DNS names specifies how those names are prepared.
 
-The Verifier MUST report in the Attestation Results the value of the freshness input of the Evidence it appraised.
-Where the expected freshness value is submitted with the Evidence, as in challenge-response appraisal, it is that value, after the Verifier has checked that the Evidence carries it.
-The Credential Authority (Enrollment) or Secret Vault (Retrieval) MUST recompute the digest from the freshness element and the Target of the request and the CSR or CEKpub it received.
+The list of acceptable algorithms is in the order of preference of the Credential Authority or Secret Vault that accepts them, the most preferred algorithm first.
+The Attester MUST generate the CSK or the CEK for the first algorithm of the list that it supports, and MUST NOT continue the exchange when it does not support any of them.
+The list reaches the Attester through the CAS, which carries it and does not choose from it.
+
+The Verifier MUST report in the Attestation Results the value of the user data of the Evidence it appraised.
+Where the expected value of the user data is submitted with the Evidence, as in challenge-response appraisal, it is that value, after the Verifier has checked that the Evidence carries it.
+The Credential Authority (Enrollment) or Secret Vault (Retrieval) MUST recompute the digest from the freshness element and the Target of the request, the CSR or CEKpub it received, and the list of algorithms it accepts for that request, in the order in which it returns them at Initiate-Credential-Acquisition.
 It MUST reject the request unless the result equals the value reported in the Attestation Results.
+A list that changes between the two calls of an exchange fails that exchange in the same way, and the Attester can initiate again.
 This is the same in the Passport and the Background Check model: either way, the Relying Party compares against a value the Verifier took from, or checked against, the appraised Evidence, never one it has from the CAS alone.
 
 The Freshness Kind reaches the Attester through the CAS, so the Relying Party MUST take the Freshness Kind for a Target from its own policy, not from the request.
@@ -417,7 +425,7 @@ For the `present-*` kinds, the Freshness Handle is either Verifier-originated or
 The party that issues a Freshness Handle checks it.
 A party, the Verifier included, MUST NOT issue a Freshness Handle that it cannot check:
 
-* Verifier-originated: the Verifier issues the Handle and checks it, and the Relying Party relies on the Verifier's check, never on the request alone. The Evidence carries the digest, not the Handle. The Verifier therefore either recomputes the digest from the three values or, in the Background Check model, checks at the Relying Party's request the same Handle the Relying Party used to recompute the digest.
+* Verifier-originated: the Verifier issues the Handle and checks it, and the Relying Party relies on the Verifier's check, never on the request alone. The Evidence carries the digest, not the Handle. The Verifier therefore either recomputes the digest from the four values or, in the Background Check model, checks at the Relying Party's request the same Handle the Relying Party used to recompute the digest.
 * RATS Relying Party-originated: the Credential Authority (Enrollment) or Secret Vault (Retrieval) issues the Handle and checks it itself. A `present-nonce` Handle is one it issued and has not been used before. A `present-epoch` Handle is the current epoch marker.
 
 Because the CAS is untrusted ({{untrusted-cas}}), each value mitigates a threat:
@@ -425,6 +433,7 @@ Because the CAS is untrusted ({{untrusted-cas}}), each value mitigates a threat:
 * without the Target, the CAS could initiate, at the intended Relying Party, for a Target the Attester did not ask for;
 * without the freshness element, it could replay;
 * without the CSR or CEKpub, it could substitute a key.
+* without the list of acceptable algorithms, it could remove the stronger algorithms from the list or reorder it, and the Attester would use a weaker algorithm that the Relying Party still accepts.
 
 The digest shows that the attested environment chose this CSR or CEKpub.
 The private keys generated inside the Attesting Environment, CSKpri and CEKpri, MUST NOT leave it.
@@ -436,16 +445,17 @@ A Credential Authority that relies on such further attestations ensures that the
 The binding carries no Relying Party identifier.
 Which RATS Relying Party serves the Attester, and what a deployment does about it, is described in {{untrusted-cas}}.
 
-Producing the binding is the responsibility of the Platform Plug-in, because where the freshness input lives is platform-specific.
+Producing the binding is the responsibility of the Platform Plug-in, because where the user data lives is platform-specific.
 It takes one of three forms:
 
 * Direct: the Attesting Environment writes the digest into a guest-chosen field of the hardware Evidence. Examples are REPORT_DATA of an AMD SEV-SNP attestation report, REPORTDATA of an Intel TDX quote, and the user data of an AWS Nitro attestation document.
-* Nested: a lower layer owns that field (for example, a paravisor that sets it at boot), and the digest travels in a nested attestation whose report data the guest controls, such as a vTPM quote.
+* Nested: a lower layer owns that field (for example, a paravisor that sets it at boot), and the digest travels in a nested attestation whose user data the guest controls, such as a vTPM quote.
 * Provider-scoped: the Evidence is signed by a key shared across a provider's fleet and identifies the provider's key domain rather than a device. The binding holds, but a Relying Party whose policy requires a per-device identity rejects such Evidence.
 
 A Relying Party MUST NOT assume the Direct form; it learns the form from the Attestation Results or from its appraisal policy.
 
 This binding ties the CSR or CEKpub to the Attester's platform, to the intended Relying Party and Target, and to freshness.
+It ties the algorithm of that key to the list it was chosen from.
 It does not by itself tie the exchange to the channel over which the credential is acquired.
 It does not cover the Credential Type or the Credential Hint, which the CAS can change.
 A RATS Relying Party MUST NOT issue or release a credential beyond what its policy allows for the attested context.
@@ -578,8 +588,8 @@ Returns:
     * Freshness Handle, when the Freshness Kind is `present-nonce` or `present-epoch`
     * Lifetime of the Freshness Handle, when one is returned (optional, {{freshness-kind}})
     * Maximum Evidence age, when the Freshness Kind is `absent-timestamp` (optional, {{freshness-kind}})
-    * The signature algorithms the Credential Authority accepts for the CSK, when the Credential Acquisition Mode is Enrollment
-    * The HPKE suites of the container ({{container}}) the Secret Vault accepts, when the Credential Acquisition Mode is Retrieval
+    * The signature algorithms the Credential Authority accepts for the CSK, in its order of preference, the most preferred first, when the Credential Acquisition Mode is Enrollment
+    * The HPKE suites of the container ({{container}}) the Secret Vault accepts, in its order of preference, the most preferred first, when the Credential Acquisition Mode is Retrieval
 * On failure: enumerated reason for failure, such as:
     * Invalid Target
     * Unsupported Target
@@ -588,6 +598,8 @@ Returns:
     * Server error: permission failure
     * Server error: server too busy; try again later
     * Server error: server unreachable
+
+The list of signature algorithms or of HPKE suites is the fourth value of the binding ({{binding}}): the Attester chooses from it, and the CAS cannot tamper with it.
 
 ## Enroll-Credential
 
@@ -649,13 +661,13 @@ CAAPI offers no facilities for discovering these; they are decided out of band, 
 The typical invocation flow is:
 
 1. CAAPI: Initiate-Credential-Acquisition(Target, Credential Type, Credential Hint)
-    * Returns Freshness kind and the Credential Acquisition Mode for this Target and Credential Type
+    * Returns Freshness kind, the Credential Acquisition Mode and the list of acceptable algorithms for this Target and Credential Type
 2. Platform Plug-in: Generate keys and Evidence for the Credential Acquisition Mode and Freshness kind returned in step 1, with the binding of {{binding}}, whose freshness element is:
     * Freshness kind of `present-nonce` or `present-epoch`: the Freshness Handle
     * Freshness kind of `absent-timestamp`: a timestamp from a trusted clock ({{RFC9334}}, Section 10.1)
     * Freshness kind of `absent-epoch`: the locally held epoch marker
     * Freshness kind of `absent-none`: empty (no freshness claim)
-    * In all cases, the binding covers the CSR (enrollment) or CEKpub (retrieval)
+    * In all cases, the keys correspond to the first algorithm of the list returned in step 1 that the Platform Plug-in supports, and the binding covers the CSR (enrollment) or CEKpub (retrieval) and that list
 3. CAAPI: Depending on which Credential Acquisition Mode is returned, either
     * Enroll-Credential(Target, Credential Type, Credential Hint, freshness element, CSR, Evidence)
     * Retrieve-Credential(Target, Credential Type, Credential Hint, freshness element, CEKpub, Evidence)
@@ -720,7 +732,7 @@ What each party holds, and what bounds it:
 * The Attester, with its Credential Acquisition Interface, holds CSKpri or CEKpri inside the environment its Evidence attests.
   It can produce Evidence over any value it chooses as the freshness input, and ask for any Target.
   The Verifier appraises its platform and the software it runs, and the Credential Authority or Secret Vault decides by its policy, not by what the Attester asks.
-* The CAS Client and the CAS Server see every message in transit: the Freshness Handle, the Evidence, the CSR or CEKpub, the Credential Type and the Credential Hint, and the credential or the sealed container.
+* The CAS Client and the CAS Server see every message in transit: the Freshness Handle, the list of acceptable algorithms, the Evidence, the CSR or CEKpub, the Credential Type and the Credential Hint, and the credential or the sealed container.
   In the Passport model, the CAS Server also sees the Attestation Results.
   The CAS Client and CAS Server can delay, replay and reorder messages.
   They can obtain a Freshness Handle from any RATS Relying Party for any Target, carry a request to another RATS Relying Party, and change what the binding ({{binding}}) does not cover.
@@ -732,7 +744,7 @@ What each party holds, and what bounds it:
   * the Verifier(s) the RATS Relying Party trusts;
   * the container sealed to CEKpub ({{container}}).
 * The Verifier holds Reference Values, the hardware vendors' roots and, when it originates them, Freshness Handles.
-  It appraises Evidence and reports the freshness input it read. It decides nothing about credential issuance or retrieval.
+  It appraises Evidence and reports the user data it read. It decides nothing about credential issuance or retrieval.
 * The Credential Authority and the Secret Vault hold the issuance policy, the signing key or the secrets, and the Verifiers they trust.
   Each recomputes the binding from the request and from what it holds ({{binding}}), and checks the freshness element under the Freshness Kind of its policy.
   The Secret Vault seals what it releases to CEKpub ({{container}}).
@@ -741,6 +753,15 @@ The various attacks the CAS is capable of and their mitigations are listed below
 
 * Substitution of a value.
   If the CAS changes a request by modifying its Target, CSR, CEKpub, or freshness element, that request would be refused by the RATS Relying Party: the digest the RATS Relying Party recomputes no longer equals the one the Verifier read from the Evidence ({{binding}}).
+* Downgrade of an algorithm.
+  The list of acceptable algorithms reaches the Attester through the CAS, which can remove the stronger algorithms from it, reorder it, or pass on a single algorithm of its own choice.
+  The Attester binds the list as it received it and uses the first algorithm that it supports, and the RATS Relying Party recomputes the binding over the list as it returns it ({{binding}}).
+  A request made under a changed list is therefore refused, as is a request with a substituted value.
+  What an Attester supports is a property of the software its Evidence attests, or of its runtime configuration.
+  That configuration comes from the control plane, which is not trusted.
+  A control plane that removes the stronger algorithms from that configuration makes the Attester use a weaker algorithm that the RATS Relying Party still accepts.
+  The Evidence therefore needs to attest that configuration as well.
+  An Attester that does not support the first algorithm of the list uses a later one; the RATS Relying Party sees which from the CSR or CEKpub, and its policy decides whether to accept it.
 * Substitution of the Attester.
   The CAS can replace the Evidence the Attester supplied with Evidence from a platform of its choosing.
   It obtains nothing for the Attester's keys:
@@ -777,7 +798,7 @@ The various attacks the CAS is capable of and their mitigations are listed below
   This architecture accepts that risk.
 * The choice of Verifier in the Passport model.
   The CAS Server chooses the Verifier it sends Evidence to, and relays the Attestation Results.
-  A RATS Relying Party MUST accept Attestation Results only from a Verifier it trusts, and MUST check that the freshness input they report equals its own recomputation of the binding ({{binding}}).
+  A RATS Relying Party MUST accept Attestation Results only from a Verifier it trusts, and MUST check that the user data they report equals its own recomputation of the binding ({{binding}}).
   Any other Verifier chosen by the CAS is therefore of no use to it.
 * What the binding does not cover.
   The Credential Type and the Credential Hint travel unbound, and a CAS can change them.
