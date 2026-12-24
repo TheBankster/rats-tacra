@@ -785,7 +785,7 @@ What a malicious CAS that delays, replays, rewrites or redirects messages can do
 What each party holds, and what bounds it:
 
 * The Attester, with its Credential Acquisition Interface, holds CSKpri or CEKpri inside the environment its Evidence attests, and, for authenticated Retrieval, holds attested Secret Vault verification keys or PKIX trust anchors and identity constraints ({{container}}).
-  It can produce Evidence over any value it chooses as the freshness input, and ask for any Target.
+  It can produce Evidence over any value it chooses as the user data, and ask for any Target.
   The Verifier appraises its platform and the software it runs, and the Credential Authority or Secret Vault decides by its policy, not by what the Attester asks.
 * The CAS Client and the CAS Server see every message in transit: the Freshness Handle, the list of acceptable algorithms, the Evidence, the CSR or CEKpub, the Credential Type and the Credential Hint, and the credential or the sealed container.
   In the Passport model, the CAS Server also sees the Attestation Results.
