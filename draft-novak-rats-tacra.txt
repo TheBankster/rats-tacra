@@ -1496,10 +1496,10 @@ Table of Contents
       for authenticated Retrieval, holds attested Secret Vault
       verification keys or PKIX trust anchors and identity constraints
       (Section 4.6).  It can produce Evidence over any value it chooses
-      as the freshness input, and ask for any Target.  The Verifier
-      appraises its platform and the software it runs, and the
-      Credential Authority or Secret Vault decides by its policy, not by
-      what the Attester asks.
+      as the user data, and ask for any Target.  The Verifier appraises
+      its platform and the software it runs, and the Credential
+      Authority or Secret Vault decides by its policy, not by what the
+      Attester asks.
 
    *  The CAS Client and the CAS Server see every message in transit:
       the Freshness Handle, the list of acceptable algorithms, the
