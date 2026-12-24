@@ -915,7 +915,7 @@ A credential remains usable after the Evidence it was issued on has aged:
 * A certificate remains valid until expired or revoked (Section 6.1.3 of {{RFC5280}}).
 * A JSON Web Token that carries an "exp" claim, remains valid until that time (Section 4.1.4 of {{RFC7519}}).
 
-Short-lived certificates are an alternative to revocation ({{?RFC8739}}, and the CA can reissue them automatically from the same CSR.
+Short-lived certificates are an alternative to revocation ({{?RFC8739}}), and the CA can reissue them automatically from the same CSR.
 A credential re-acquired through Acquire-Credential is instead re-attested each time, limited only by the time at which the Attester's Evidence is no longer accepted.
 Issuance conditioned on Remote Attestation adds a trigger for revocation: when a platform vulnerability leads the Verifier to reject Evidence it used to accept, for example Evidence from affected firmware versions.
 As noted already credentials already issued based on such Evidence stay valid until they expire or are revoked (Section 3.3 of {{RFC5280}}).
