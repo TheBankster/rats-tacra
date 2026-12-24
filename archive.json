@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-22T05:04:51.016227+00:00",
+  "timestamp": "2026-12-24T04:28:53.106619+00:00",
   "repo": "TheBankster/rats-tacra",
   "labels": [
     {
@@ -730,19 +730,19 @@
       "id": "I_kwDOULZBls8AAAABbeGZ2g",
       "title": "Post-IETF 127: Retrieval authenticity hole that \u201cthe architecture accepts\u201d",
       "url": "https://github.com/TheBankster/rats-tacra/issues/33",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "TheBankster",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "HPKE **base mode** seals to `CEKpub` with no sender authentication. The CAS sees `CEKpub` and can seal its own bundle. The Attester\u2019s AAD checks (Target, freshness, hint) pass. For an API key, the Attester then acts as the CAS\u2019s account.\n\nThat is not \u201cthe CAS cannot read the secret.\u201d It is **the CAS can choose the secret**. Goal 10 only covers confidentiality.\n\nSECDIR and RATS security review will not accept \u201cthis architecture accepts that risk\u201d for a credential-issuance architecture unless the remaining use is explicitly \u201cpublic certificates only.\u201d Bearer retrieval is in scope.\n\n**Fix:** Authenticate the sealer: HPKE Auth mode, a vault signature over the container, or a MAC under a key the Attester can derive from attested AR. Give the Attester a way to know *who* sealed. If that is impossible under Goal 8 (no network, no RP identity), say Retrieval of bearer secrets is not a goal, and restrict Retrieval to public PoP material.",
       "createdAt": "2026-10-31T18:44:52Z",
-      "updatedAt": "2026-12-21T14:35:14Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-24T04:00:39Z",
+      "closedAt": "2026-12-24T04:00:39Z",
       "comments": [
         {
           "author": "swethas1992",
-          "authorAssociation": "NONE",
+          "authorAssociation": "CONTRIBUTOR",
           "body": "Is anyone actively drafting the `-04` fix for this yet? If not, I would like to take ownership of `#33` and put together a spec PR (Sections 4.6, 5.1, and 7.2) ahead of IETF 128.\n\nQuick design note before I write text: since Section 4.6 already targets `MLKEM768-P256` (`[HPKE-PQ]`), HPKE Auth mode (`mode_auth`) will not work for PQC/hybrid KEMs because they do not support DH-based `AuthEncap`. Authenticating the sealed container with a Secret Vault signature (over `suite`, `enc`, `ciphertext`, and `aad`, verified against a configured Vault trust anchor or cert chain under Goal 8) keeps both classical and `MLKEM768-P256` suites supported and also covers the `kek` case in `#41`.\n\nIf someone already has `#33` in progress, I can take `#37` + `#32` (Privacy Considerations and the RFC 9334 \u00a712.2 / CMW gap) instead.",
           "createdAt": "2026-12-21T11:22:09Z",
           "updatedAt": "2026-12-21T11:22:09Z"
@@ -874,6 +874,22 @@
           "updatedAt": "2026-12-16T02:37:02Z"
         }
       ]
+    },
+    {
+      "number": 44,
+      "id": "I_kwDOULZBls8AAAABrlFF_w",
+      "title": "Attest the list of algorithms that the Attester is configured with",
+      "url": "https://github.com/TheBankster/rats-tacra/issues/44",
+      "state": "OPEN",
+      "author": "nikolaichuk7",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "From the review of #42.\n\n**The attack.** Crypto agility requires that the list of algorithms an Attester uses is configured at runtime. That configuration comes from the control plane, which is not trusted: a control plane that removes the stronger algorithms from that configuration makes the Attester use a weaker algorithm that the RATS Relying Party still accepts. #42 says that the Evidence needs to attest that configuration, and leaves how to this issue.\n\n**A design to decide.**\n\n1. The list of algorithms that the Attester is configured with becomes a fifth value of the binding (Section 4.5), encoded as the fourth is.\n2. The Attester sends that list with Enroll-Credential or Retrieve-Credential.\n3. The RATS Relying Party recomputes the binding over the list that the request carries, and refuses the request unless that list is the one that its policy expects for the Target.\n\nThe list that the Attester received is the fourth value already, so the Evidence then covers both lists.\n\nIn the text this changes Sections 4.5, 5.2, 5.3, 5.4 and 7.2. The EST profile and the code of the proof of concept follow.\n\nRelated: TWI-Unified-Model/tacra#55 (the downgrade through the CAS); #43 (the verification material of the Secret Vault is configuration of the same kind, and #43 requires that the Evidence attest it).\n\nI can write the text after the decision.\n",
+      "createdAt": "2026-12-23T15:01:20Z",
+      "updatedAt": "2026-12-23T15:01:20Z",
+      "closedAt": null,
+      "comments": []
     }
   ],
   "pulls": [
@@ -4495,62 +4511,392 @@
       "id": "PR_kwDOULZBls8AAAABYwZPmA",
       "title": "Bind the list of acceptable algorithms, and let the Attester choose from it",
       "url": "https://github.com/TheBankster/rats-tacra/pull/42",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "nikolaichuk7",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "TWI-Unified-Model/tacra#55: the downgrade that the review of TWI-Unified-Model/spiffe-spire#9 raised.\n\nThe list of the algorithms that the Credential Authority or Secret Vault accepts reaches the Attester through the CAS. The CAS can remove the stronger algorithms or reorder the list, the Attester then uses a weaker algorithm, and the Relying Party gets an algorithm that it accepts and cannot tell.\n\nThis change:\n\n- makes the list the fourth value of the binding, each name with its length, in the order of the list;\n- states the order of the list, which is the preference of the party that accepts the algorithms, and the rule of choice: the Attester uses the first algorithm of the list that it supports;\n- has the Relying Party recompute the binding over the list as it returns it, so that a request made under a changed list is refused; a list that changes between the two calls of an exchange fails that exchange, and the Attester can initiate again;\n- adds the attack to the trust model, with what remains: an Attester that supports fewer algorithms uses a later entry of the list, which the Relying Party sees from the CSR or CEKpub.\n\nIt does not add a value for what the Attester supports: that is a property of the software that the Evidence attests. The encoding of the list and the failure on a changed list follow the comment of @swethas1992 in TWI-Unified-Model/tacra#55.\n\nThe text builds with kramdown-rfc and xml2rfc as master does, with the same messages.\n\nAfter this is decided, the EST profile and the code of the proof of concept follow. The profile says that the Attester generates its key \"for one of\" the algorithms, and it names the method of the binding.\n",
       "createdAt": "2026-12-21T16:34:16Z",
-      "updatedAt": "2026-12-21T17:15:15Z",
+      "updatedAt": "2026-12-23T14:53:36Z",
       "baseRepository": "TheBankster/rats-tacra",
       "baseRefName": "master",
       "baseRefOid": "a20533e70282de70919582fe97fc47d193502929",
       "headRepository": "nikolaichuk7/rats-tacra",
       "headRefName": "serhii/bind-acceptable-algorithms",
-      "headRefOid": "2797582c0cea878985ddaea09fb4b1a4585103ce",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "headRefOid": "2831a4bdf218c838bb79cf4e2803ecd11ba95e6c",
+      "closedAt": "2026-12-23T14:53:36Z",
+      "mergedAt": "2026-12-23T14:53:36Z",
+      "mergedBy": "TheBankster",
+      "mergeCommit": {
+        "oid": "94f9b90836c69c6df0a15d5baecb5fe87824e5a1"
+      },
       "comments": [
         {
           "author": "swethas1992",
-          "authorAssociation": "NONE",
+          "authorAssociation": "CONTRIBUTOR",
           "body": "Reviewed the Section 4.5 and 7.2 changes; the len32(acceptable) encoding, mid-flight list change handling, and the note on unattested inputs restricting what the Attester supports all look clean.  ",
           "createdAt": "2026-12-21T17:15:14Z",
           "updatedAt": "2026-12-21T17:15:14Z"
         }
       ],
-      "reviews": []
+      "reviews": [
+        {
+          "id": "PRR_kwDOULZBls8AAAABgSFrWA",
+          "commit": {
+            "abbreviatedOid": "2797582"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "CHANGES_REQUESTED",
+          "body": "",
+          "createdAt": "2026-12-22T14:03:23Z",
+          "updatedAt": "2026-12-22T14:08:03Z",
+          "comments": [
+            {
+              "originalPosition": 22,
+              "body": "I don't think the name 'acceptable' is descriptive enough. I'd use 'ciphers' or 'acceptableCiphers' or similar.",
+              "createdAt": "2026-12-22T14:03:23Z",
+              "updatedAt": "2026-12-22T14:08:03Z"
+            },
+            {
+              "originalPosition": 38,
+              "body": "Clarify: is the most preferred first or last in the list?",
+              "createdAt": "2026-12-22T14:04:02Z",
+              "updatedAt": "2026-12-22T14:08:03Z"
+            },
+            {
+              "originalPosition": 108,
+              "body": "'Are of the' --> 'corresponding to the'",
+              "createdAt": "2026-12-22T14:05:37Z",
+              "updatedAt": "2026-12-22T14:08:03Z"
+            },
+            {
+              "originalPosition": 128,
+              "body": "'... as a request ... is' --> '... as is a request ...'",
+              "createdAt": "2026-12-22T14:06:52Z",
+              "updatedAt": "2026-12-22T14:08:03Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgSjOTQ",
+          "commit": {
+            "abbreviatedOid": "0a635aa"
+          },
+          "author": "nikolaichuk7",
+          "authorAssociation": "COLLABORATOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-22T14:28:34Z",
+          "updatedAt": "2026-12-22T14:28:38Z",
+          "comments": [
+            {
+              "originalPosition": 22,
+              "body": "Done in 0a635aa854ae: the value is `ciphers`.",
+              "createdAt": "2026-12-22T14:28:35Z",
+              "updatedAt": "2026-12-22T14:28:38Z"
+            },
+            {
+              "originalPosition": 38,
+              "body": "Done in 0a635aa854ae: the most preferred algorithm is first. The two outputs of Initiate-Credential-Acquisition in Section 5.1 say the same.",
+              "createdAt": "2026-12-22T14:28:36Z",
+              "updatedAt": "2026-12-22T14:28:38Z"
+            },
+            {
+              "originalPosition": 108,
+              "body": "Done in 0a635aa854ae: \"the keys correspond to the first algorithm of the list returned in step 1 that the Platform Plug-in supports\".",
+              "createdAt": "2026-12-22T14:28:37Z",
+              "updatedAt": "2026-12-22T14:28:38Z"
+            },
+            {
+              "originalPosition": 128,
+              "body": "Done in 0a635aa854ae.",
+              "createdAt": "2026-12-22T14:28:37Z",
+              "updatedAt": "2026-12-22T14:28:38Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgkIAeg",
+          "commit": {
+            "abbreviatedOid": "0a635aa"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T13:39:44Z",
+          "updatedAt": "2026-12-23T13:39:44Z",
+          "comments": [
+            {
+              "originalPosition": 5,
+              "body": "It's not just the \"freshness\" input, is it? Isn't this part of evidence called \"user data\"? As in, user-specified content as opposed to measurements of the TEE's platform and code that the workload does not itself control?",
+              "createdAt": "2026-12-23T13:39:44Z",
+              "updatedAt": "2026-12-23T13:39:44Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgkUUrQ",
+          "commit": {
+            "abbreviatedOid": "0a635aa"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T13:53:15Z",
+          "updatedAt": "2026-12-23T13:53:15Z",
+          "comments": [
+            {
+              "originalPosition": 36,
+              "body": "There is another attack in here:\n* crypto agility requires that the list of algorithms that the Attester uses is configurable at runtime, not hard-coded\n* the control plane that configures this list could remove the stronger cipher from the list\n* the attester would then use the downgraded list locally without this attack being detected\nSo what must be done here (OK to do under a separate issue) is for the attester to specify the list of ciphers it's been configured with, as well as the list of ciphers it has received from the RATS RP, and the validation must ensure that the local configuration reported by the attester matches expectations.\nThoughts? (ok to handle under a separate issue, not in this PR)",
+              "createdAt": "2026-12-23T13:53:15Z",
+              "updatedAt": "2026-12-23T13:53:15Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgkVoKQ",
+          "commit": {
+            "abbreviatedOid": "0a635aa"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T13:54:45Z",
+          "updatedAt": "2026-12-23T13:54:45Z",
+          "comments": [
+            {
+              "originalPosition": 44,
+              "body": "\"A list that it changes\" --> \"A list that changes\"",
+              "createdAt": "2026-12-23T13:54:45Z",
+              "updatedAt": "2026-12-23T13:54:45Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgkxtdw",
+          "commit": {
+            "abbreviatedOid": "1add81c"
+          },
+          "author": "nikolaichuk7",
+          "authorAssociation": "COLLABORATOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T14:24:49Z",
+          "updatedAt": "2026-12-23T14:24:53Z",
+          "comments": [
+            {
+              "originalPosition": 5,
+              "body": "Yes, it is the user data. Done in 1add81cb9a54: the text says \"user data\" in place of \"freshness input\", \"the expected freshness value\" and \"report data\". One line of the trust model keeps \"freshness input\": it is next to a line that #43 changes, the two pull requests would conflict there, and I will rename it once #43 is merged. The EST profile says \"freshness input\" in four places, and the pull request that follows this one there renames them.",
+              "createdAt": "2026-12-23T14:24:50Z",
+              "updatedAt": "2026-12-23T14:24:53Z"
+            },
+            {
+              "originalPosition": 36,
+              "body": "Agreed. This pull request treats what the Attester supports as a property of its measured code, and that holds only while the list is not configured at runtime.\n\nTWI-Unified-Model/tacra#55 listed the alternative, a fifth value of the binding, and I think that is the one. The Attester binds the list it is configured with, as it binds the list it received, and sends it with the request. The RATS Relying Party, which recomputes the digest, compares it with the list that its policy expects for the Target.\n\nThe verification material of the Secret Vault in #43 is the same kind of input: configuration of the Attester that the Evidence has to cover.\n\nI will open an issue for it here.",
+              "createdAt": "2026-12-23T14:24:51Z",
+              "updatedAt": "2026-12-23T14:24:53Z"
+            },
+            {
+              "originalPosition": 44,
+              "body": "Done in 1add81cb9a54.",
+              "createdAt": "2026-12-23T14:24:52Z",
+              "updatedAt": "2026-12-23T14:24:53Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgkxxcw",
+          "commit": {
+            "abbreviatedOid": "0a635aa"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T14:24:53Z",
+          "updatedAt": "2026-12-23T14:24:53Z",
+          "comments": [
+            {
+              "originalPosition": 88,
+              "body": "\"and the CAS does not\" --> \"and the CAS cannot tamper with it\"",
+              "createdAt": "2026-12-23T14:24:53Z",
+              "updatedAt": "2026-12-23T14:24:53Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgkyOYw",
+          "commit": {
+            "abbreviatedOid": "0a635aa"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T14:25:24Z",
+          "updatedAt": "2026-12-23T14:25:24Z",
+          "comments": [
+            {
+              "originalPosition": 98,
+              "body": "We'll also need to update the Mermaid diagrams with this change -- this comment is not for the draft, but for the 'tacra' repository when the corresponding changes are made.",
+              "createdAt": "2026-12-23T14:25:24Z",
+              "updatedAt": "2026-12-23T14:26:43Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgk0P9g",
+          "commit": {
+            "abbreviatedOid": "0a635aa"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T14:27:35Z",
+          "updatedAt": "2026-12-23T14:27:36Z",
+          "comments": [
+            {
+              "originalPosition": 124,
+              "body": "\"algorithm of it that it\" --> \"algorithm that it\" (that the algorithm is one on the list, is implicitly clear from context)",
+              "createdAt": "2026-12-23T14:27:36Z",
+              "updatedAt": "2026-12-23T14:27:36Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgk1XDw",
+          "commit": {
+            "abbreviatedOid": "0a635aa"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T14:28:41Z",
+          "updatedAt": "2026-12-23T14:28:41Z",
+          "comments": [
+            {
+              "originalPosition": 126,
+              "body": "yes, but it could be a configured property, in which case it is important to attest to the configuration, as noted above. Might want to make that clear here.",
+              "createdAt": "2026-12-23T14:28:41Z",
+              "updatedAt": "2026-12-23T14:28:41Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgk26vQ",
+          "commit": {
+            "abbreviatedOid": "0a635aa"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T14:30:23Z",
+          "updatedAt": "2026-12-23T14:30:23Z",
+          "comments": [
+            {
+              "originalPosition": 128,
+              "body": "This sentence is not clear. The configuration that the Attester runs under is not automatically trusted as it comes from untrusted control plane, as noted above.",
+              "createdAt": "2026-12-23T14:30:23Z",
+              "updatedAt": "2026-12-23T14:30:23Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgk_SLg",
+          "commit": {
+            "abbreviatedOid": "1add81c"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "CHANGES_REQUESTED",
+          "body": "",
+          "createdAt": "2026-12-23T14:39:21Z",
+          "updatedAt": "2026-12-23T14:39:21Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABglLjIA",
+          "commit": {
+            "abbreviatedOid": "2831a4b"
+          },
+          "author": "nikolaichuk7",
+          "authorAssociation": "COLLABORATOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T14:51:39Z",
+          "updatedAt": "2026-12-23T14:51:45Z",
+          "comments": [
+            {
+              "originalPosition": 88,
+              "body": "Done in 2831a4bdf218.",
+              "createdAt": "2026-12-23T14:51:40Z",
+              "updatedAt": "2026-12-23T14:51:45Z"
+            },
+            {
+              "originalPosition": 98,
+              "body": "Noted: the Mermaid diagrams of TWI-Unified-Model/tacra change with the code of TWI-Unified-Model/tacra#55.",
+              "createdAt": "2026-12-23T14:51:41Z",
+              "updatedAt": "2026-12-23T14:51:45Z"
+            },
+            {
+              "originalPosition": 124,
+              "body": "Done in 2831a4bdf218.",
+              "createdAt": "2026-12-23T14:51:42Z",
+              "updatedAt": "2026-12-23T14:51:45Z"
+            },
+            {
+              "originalPosition": 126,
+              "body": "Done in 2831a4bdf218: \"What an Attester supports is a property of the software its Evidence attests, or of its runtime configuration.\" The sentences after it say that the Evidence needs to attest that configuration.",
+              "createdAt": "2026-12-23T14:51:43Z",
+              "updatedAt": "2026-12-23T14:51:45Z"
+            },
+            {
+              "originalPosition": 128,
+              "body": "Done in 2831a4bdf218. Three sentences replace it: \"That configuration comes from the control plane, which is not trusted. A control plane that removes the stronger algorithms from that configuration makes the Attester use a weaker algorithm that the RATS Relying Party still accepts. The Evidence therefore needs to attest that configuration as well.\" How it is attested is for the separate issue.",
+              "createdAt": "2026-12-23T14:51:43Z",
+              "updatedAt": "2026-12-23T14:51:45Z"
+            }
+          ]
+        }
+      ]
     },
     {
       "number": 43,
       "id": "PR_kwDOULZBls8AAAABYw_lmw",
       "title": "Authenticate Retrieval container with Secret Vault signature (#33)",
       "url": "https://github.com/TheBankster/rats-tacra/pull/43",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "swethas1992",
-      "authorAssociation": "NONE",
+      "authorAssociation": "CONTRIBUTOR",
       "assignees": [],
       "labels": [],
       "body": "Closes #33.\n\nAdds origin authentication to the Retrieval container so an untrusted CAS cannot substitute a container of its own choosing when sealing to `CEKpub` (covering bearer tokens, private keys, PSKs, and the `kek` case in #41).\n\nChanges in `draft-novak-rats-tacra.md`:\n- Keeps HPKE in base mode (Section 5.1.1 of RFC 9180) and authenticates the sealer with a Secret Vault signature instead of HPKE `mode_auth`, since post-quantum and hybrid KEMs (`MLKEM768-P256` in `[HPKE-PQ]`) do not support DH-based `AuthEncap`.\n- Extends `encrypted-credential-bundle` CDDL in Section 4.6 with `? signature: container-signature` (`alg`, `sig`, optional `kid`, optional `.b64u` leaf-first `x5c`) and defines `sig_input` using Section 4.5's `len32` prefix encoding over label `tacra container-sig v1`, `alg`, `cek_pub`, and the JCS serialization (RFC 8785) of the bundle without `signature`. Binding `cek_pub` catches cross-request replay before HPKE decryption.\n- Makes `ES256` (RFC 7518 Section 3.4) mandatory to implement and allows other IANA JWS algorithms, including ML-DSA.\n- Preserves Design Goal 8 by provisioning Secret Vault verification material out of band (raw public keys or PKIX trust anchors with `x5c` for signing-key rotation without reconfiguring Attesters) and requiring verification before unsealing `ciphertext` with `CEKpri`.\n- Prohibits unauthenticated Retrieval for secrets (restricting it to public material the Attester verifies independently) and updates Sections 4.4, 4.7, 5.3, and 7.2 (\"Substitution of the response\") to match.\n\nChecked against #42 (no overlapping lines or conflicts). Verified locally with `kramdown-rfc`, `xml2rfc` (TXT and HTML render with no new warnings beyond the pre-existing `RFC9334` note on `master`), and `cddlc` on the updated CDDL.\n\ncc @nikolaichuk7",
       "createdAt": "2026-12-21T17:09:08Z",
-      "updatedAt": "2026-12-22T03:00:51Z",
+      "updatedAt": "2026-12-24T04:00:38Z",
       "baseRepository": "TheBankster/rats-tacra",
       "baseRefName": "master",
       "baseRefOid": "a20533e70282de70919582fe97fc47d193502929",
       "headRepository": "swethas1992/rats-tacra",
       "headRefName": "fix/retrieval-container-auth",
-      "headRefOid": "6f6d3efce488849ad5b2ba7972cab91678db88ad",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "headRefOid": "d19d4bc8ff27e02f24b1dbf744332f983f35358d",
+      "closedAt": "2026-12-24T04:00:38Z",
+      "mergedAt": "2026-12-24T04:00:38Z",
+      "mergedBy": "TheBankster",
+      "mergeCommit": {
+        "oid": "2a3d645e202b9a3e62b718cfd82f50c626bee87c"
+      },
       "comments": [
         {
           "author": "swethas1992",
-          "authorAssociation": "NONE",
+          "authorAssociation": "CONTRIBUTOR",
           "body": "Good catches, all addressed now, thanks for the quick review :\n\n- Answered Goal 7 in Sections 4.4 and 4.6 (PKIX trust anchor + `x5c` keeps Secret Vault instances and key rotations transparent to the Attester), qualified the Section 7.2 intro, and noted the Secret Vault bound under Redirection.\n- Required Secret Vault verification material to be part of what the Evidence attests, noting the unattested-input risk in Sections 4.6 and 7.2.\n- Split the `x509`/`wic` secret check: verify `signature` before unsealing when verification material is configured, and refuse secret `credential-item` entries (including `pkcs8`) after unsealing when unconfigured.\n- Made an `x5c` leaf identity constraint required with a PKIX trust anchor (unless the anchor is dedicated to Secret Vault container-signing keys).\n\nRe-checked with `kramdown-rfc`, `xml2rfc`, and `cddlc`. Aligning the PoC `container` module once the text settles makes sense.",
           "createdAt": "2026-12-21T18:05:52Z",
           "updatedAt": "2026-12-21T18:05:52Z"
@@ -4564,7 +4910,7 @@
         },
         {
           "author": "swethas1992",
-          "authorAssociation": "NONE",
+          "authorAssociation": "CONTRIBUTOR",
           "body": "Good catch, fixed in `228bee2` (`wit` moved out of the bearer-secret list and grouped with `x509` and `wic` for `pkcs8` private-key items). Once this lands, I can send the matching follow-up PR to `lamps-tacra-est` as well.",
           "createdAt": "2026-12-22T01:11:13Z",
           "updatedAt": "2026-12-22T01:11:13Z"
@@ -4578,17 +4924,38 @@
         },
         {
           "author": "swethas1992",
-          "authorAssociation": "NONE",
+          "authorAssociation": "CONTRIBUTOR",
           "body": "Great to hear both suites matched octet for octet against `openssl`. Added the clock-dependence and attested key-retirement note in `6f6d3ef` (broadened slightly to cover both pinned public keys and trust anchors).",
           "createdAt": "2026-12-22T02:26:14Z",
           "updatedAt": "2026-12-22T02:26:14Z"
         },
         {
           "author": "swethas1992",
-          "authorAssociation": "NONE",
+          "authorAssociation": "CONTRIBUTOR",
           "body": "Also ran a standalone check of `6f6d3ef` using Go 1.27 (`crypto/hpke` + `crypto/mldsa`) cross-checked from raw wire JSON with a separate Python + OpenSSL 3.0.13 script:\n\n- Both HPKE suites (`DHKEM(P-256, HKDF-SHA256)` with 91-byte SPKI `cek_pub`, and `MLKEM768-P256` with 1249-byte encapsulation key) round-trip cleanly with `ES256` (64-byte `R||S`, leaf-first `.b64u` `x5c` chain verified via `openssl verify` and `openssl dgst -sha256 -verify`) and `ML-DSA-65` (RFC 9964 / FIPS 204, 1952-byte pubkey, 3309-byte sig). JCS `bundle_body` and `len32`-framed `sig_input` match octet for octet across both implementations.\n- Verified fail-closed behavior across the 4-step ordering: Step 1 (`aad` / suite mismatch) and Step 2 (missing `signature`, CAS-forged container, cross-request replay under a different `cek_pub`, `alg` downgrade, `ciphertext` tamper, DER instead of `R||S`, missing `digitalSignature` KeyUsage, SAN/EKU mismatch, expired leaf) all reject before `CEKpri` is touched; Step 4 refuses `psk`, `api-key`, `jwt`, and `pkcs8` items under unauthenticated Retrieval while allowing public-only `x509`/`wic`/`wit`.\n- Reproduced the expired-leaf clock-rollback case as well, matching the note added in `6f6d3ef`. No further spec gaps turned up in the test matrix.",
           "createdAt": "2026-12-22T03:00:51Z",
           "updatedAt": "2026-12-22T03:00:51Z"
+        },
+        {
+          "author": "nikolaichuk7",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Two small points on the wording suggested in the review above, from the implementation of this text that I ran (both suites).\n\n1. Point 1 ends with \"even when Target and freshness element match\". Step 1 checks the Credential Hint as well, so I would end it with: even when its `aad` matches.\n2. Point 3 says that a container sealed for a different request fails step 2. It fails step 1 when its `aad` differs, and reaches step 2 only when its `aad` matches. Suggested: A container that the Secret Vault sealed for a different request fails step 1 when its `aad` differs. When its `aad` matches, it fails step 2 where verification material is configured, because `cek_pub` does not match, and it fails to unseal under CEKpri in any case.\n\nThe run, for a container that the Secret Vault sealed and signed for another request:\n\n| `aad` of the container | Verification material | Refused at |\n|---|---|---|\n| differs (another Handle) | held | step 1 |\n| matches (the same Target, freshness element and Credential Hint, as with a shared epoch marker) | held | step 2, at the signature, before CEKpri is used |\n| matches | not held | step 3, at the unsealing |\n",
+          "createdAt": "2026-12-23T17:02:31Z",
+          "updatedAt": "2026-12-23T17:02:31Z"
+        },
+        {
+          "author": "swethas1992",
+          "authorAssociation": "CONTRIBUTOR",
+          "body": "Updated in `d19d4bc` with all three wording fixes from @TheBankster's review plus @nikolaichuk7's refinements:\n\n- Section 4.6 (`cek_pub` binding): states that `cek_pub` ties the signature to the specific ephemeral key so a container for a different `CEKpub` fails signature verification before decryption, even when its `aad` matches.\n- Section 4.6 (mandatory signature): sharpened to state that verifying `signature` before unsealing with `CEKpri` authenticates the container as sealed by the Secret Vault rather than forged by the CAS to `CEKpub`.\n- Section 4.6 (post-steps summary) and Section 7.2 (response substitution): aligned to separate the three refusal points for another request's container (step 1 when `aad` differs, step 2 on `cek_pub` when `aad` matches and verification material is configured, and step 3 unseal failure under `CEKpri` in any case).\n\nRebuilt with `kramdown-rfc`, `xml2rfc`, and `cddlc` with no warnings.",
+          "createdAt": "2026-12-23T17:25:20Z",
+          "updatedAt": "2026-12-23T17:25:20Z"
+        },
+        {
+          "author": "swethas1992",
+          "authorAssociation": "CONTRIBUTOR",
+          "body": "Thanks for the approval. Fair point: that only crept in because `signature` is optional (`? signature`) in the CDDL, so we needed a fail-closed rule (step 4) for what an Attester may accept if `signature` is omitted. Good to merge as-is (I don't have merge permissions), and if the group agrees Retrieval is always for secrets we can make `signature` unconditional in a follow-up.",
+          "createdAt": "2026-12-24T01:17:30Z",
+          "updatedAt": "2026-12-24T01:17:30Z"
         }
       ],
       "reviews": [
@@ -4603,6 +4970,112 @@
           "body": "Thank you for the cc, and for the review of #42.\n\nI read this as one piece of the whole exchange. With #42 and this change, Retrieval is protected in both directions. The Secret Vault knows the Attester from the Evidence and the binding, which with #42 covers the list of suites. The Attester knows the Secret Vault from the signature, which covers CEKpub and, through the bundle, the suite, the Target, the freshness element and the Credential Hint, and which it checks before it uses CEKpri. The two changes do not touch the same lines, and the text with both builds without a new warning.\n\nWhat is new is the anchor of the second direction: a key or a trust anchor of the Secret Vault that the Attester holds. Until now the text did not give the Attester anything about the parties behind the CAS, and three places rest on that:\n\n1. **Goal 7** and its paragraph in \"Architecture Meeting Design Goals\": Secret Vaults are supported transparently to the Attester. The change argues Goal 8; I think that Goal 7 is the one to answer, and that the trust anchor with `x5c` is the answer: the Attester holds an anchor, and a Secret Vault under it can change.\n2. **The first paragraph of Section 7.2**: the Attester need not know what the entities behind the CAS are.\n3. **The redirection entry of Section 7.2**: the CAS Server chooses the RATS Relying Party. For a signed container that choice is now bounded by the keys that the Attester holds.\n\nThe anchor itself comes from \"runtime configuration or measured image configuration\". An input that the Evidence does not cover is the case of the last sentence of the downgrade entry in #42: whoever controls it replaces the key and signs a container of its own. I suggest that the verification material be part of what the Evidence attests.\n\nTwo points inside Section 4.6:\n\n- Step 2 requires the signature \"when the requested Credential Type carries a secret\". A bundle of type `x509` or `wic` may carry the private key as a second item of that type, so the type does not tell the Attester, before it opens the container, whether a secret is inside. Its configuration does: with verification material the signature is required; without it the Attester does not accept an item that is a secret.\n- The identity constraint on `x5c` is \"any configured\" one. Under a trust anchor that issues other certificates, every holder of a certificate that authorizes digital signatures can then sign a container. I suggest that the constraint be required with a trust anchor.\n\nFor the code of the proof of concept (TWI-Unified-Model/tacra): the `container` module already opens an optional `origin` member, an ECDSA P-256 signature in ASN.1 form over length-prefixed values; its name, its encoding and its signed input differ from this text. The signature belongs where the Secret Vault seals. In the demonstration the Server reads a HashiCorp Vault and seals itself, so a signature made on that path would be the signature of the conduit. After the text is decided I can bring the module in line with it.",
           "createdAt": "2026-12-21T17:49:58Z",
           "updatedAt": "2026-12-21T17:49:58Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABglqxYQ",
+          "commit": {
+            "abbreviatedOid": "6f6d3ef"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T15:19:15Z",
+          "updatedAt": "2026-12-23T15:19:15Z",
+          "comments": [
+            {
+              "originalPosition": 91,
+              "body": "This is strictly speaking not correct: a pure cross-Attester replay of a sealed container cannot succeed at decryption. Each Retrieve-Credential request generates a fresh CEK; the container is HPKE-sealed to that specific CEKpub, so only the Attester that holds the matching CEKpri can open it. A container produced for Attester A\u2019s CEKpub will fail to decrypt under Attester B\u2019s CEKpri regardless of any signature.\n\nWhat the cek_pub binding in sig_input actually does is narrower and still useful:\n\n- It makes the signature itself fail for a container that was sealed to a different CEKpub, even when the AAD (Target + freshness element + Credential Hint) would otherwise match. Shared Targets and shared epoch markers (or the absent-none Freshness Kind) make that AAD match possible.\n- Verification of the signature happens before the Attester touches CEKpri (step 2 of the new processing order). A mismatched cek_pub is rejected cryptographically at the signature check rather than only later at HPKE decryption.\n- It cryptographically ties the Secret Vault\u2019s origin authentication to the exact request that produced the Evidence-bound CEKpub, rather than leaving the binding only to the HPKE encapsulation and the AAD.\n\nThe main attack the signature closes is the one the current draft explicitly accepts: the CAS sees CEKpub and can create its own container sealed to that CEKpub (forged, not a replay of a legitimate Secret Vault container). The signature proves the container came from a Secret Vault whose key or trust anchor the Attester has attested. Binding cek_pub into the signed data is defense-in-depth and early rejection for the cross-request case; it is not required to prevent a successful decryption of someone else\u2019s sealed container, because the HPKE already prevents that.\n\nIn short, the wording is a little loose if read as claiming that a replayed signed container would otherwise open successfully for another Attester. It would not. The binding still makes the signature fail for that container and rejects it before decryption.\n\nSuggested rewording:\n\nBinding cek_pub into sig_input cryptographically ties the Secret Vault\u2019s signature to the Attester\u2019s specific ephemeral key. A container sealed (and signed) for a different CEKpub therefore fails signature verification before any decryption attempt, even when Target and freshness element match.",
+              "createdAt": "2026-12-23T15:19:15Z",
+              "updatedAt": "2026-12-23T15:19:15Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgl_9Dw",
+          "commit": {
+            "abbreviatedOid": "6f6d3ef"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T15:40:24Z",
+          "updatedAt": "2026-12-23T15:40:24Z",
+          "comments": [
+            {
+              "originalPosition": 108,
+              "body": "The statement is correct in substance but can be sharper.\n\nThe signature\u2019s purpose is origin authentication against substitution: the CAS sees CEKpub and can therefore seal its own container to that CEKpub. A forged container decrypts successfully under CEKpri and can deliver attacker-chosen secrets (bearer tokens, private keys, PSKs, KEKs, etc.). Binding the signature to cek_pub is useful for early rejection and request binding, but the core protection is proving that the container came from a Secret Vault whose key/trust anchor the Attester has attested\u2014not preventing a cross-Attester replay that HPKE already makes undecryptable.\n\nSuggested rephrasing:\n\nWhen Retrieval releases bearer tokens, private keys, pre-shared keys, or any other secret whose substitution by the CAS would compromise the Attester (such as a key-encryption key), the Secret Vault MUST include signature. The Attester MUST hold attested Secret Vault verification material and MUST verify signature before unsealing the ciphertext with CEKpri. This authenticates that the container was sealed by the Secret Vault rather than forged by the CAS to the Attester\u2019s CEKpub.",
+              "createdAt": "2026-12-23T15:40:24Z",
+              "updatedAt": "2026-12-23T15:40:24Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgmCXmA",
+          "commit": {
+            "abbreviatedOid": "6f6d3ef"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "CHANGES_REQUESTED",
+          "body": "**Here are the places that still need tightening**, in light of the distinction between (a) CAS forging a container sealed to *this* CEKpub (the real hole) and (b) replaying a container sealed to a *different* CEKpub (already prevented by HPKE).\n\n### 1. The `cek_pub` binding sentence (still imprecise)\nCurrent text:\n> Binding `cek_pub` into `sig_input` ties the Secret Vault's signature directly to the Attester's ephemeral key before decryption, preventing a CAS from replaying a signed container addressed to another Attester under a shared Target and epoch.\n\n**Suggested replacement:**\n> Binding `cek_pub` into `sig_input` ties the Secret Vault\u2019s signature to the Attester\u2019s specific ephemeral key. A container sealed and signed for a different CEKpub therefore fails signature verification before decryption, even when Target and freshness element match.\n\n### 2. The mandatory-signature paragraph (mostly good, minor sharpening)\nCurrent text:\n> When Retrieval is used to release bearer tokens, private keys, pre-shared keys, or any other secret whose substitution by the CAS would compromise the Attester (such as a key-encryption key), the Secret Vault MUST include `signature` and the Attester MUST hold attested Secret Vault verification material and verify `signature`.\n\n**Suggested replacement:**\n> When Retrieval releases bearer tokens, private keys, pre-shared keys, or any other secret whose substitution by the CAS would compromise the Attester (such as a key-encryption key), the Secret Vault MUST include `signature`. The Attester MUST hold attested Secret Vault verification material and MUST verify `signature` before unsealing the ciphertext with CEKpri. This authenticates that the container was sealed by the Secret Vault rather than forged by the CAS to the Attester\u2019s CEKpub.\n\n### 3. The two sentences after the processing steps (slightly loose)\nCurrent text:\n> The Secret Vault's container for another request fails step 2 (because `cek_pub` and `aad` do not match) and cannot be unsealed under CEKpri.  \n> A container sealed by the CAS to CEKpub fails step 2 when verification material is configured, because the CAS does not possess the Secret Vault's container-signing key ({{untrusted-cas}}).\n\n**Suggested replacement:**\n> A container sealed by the Secret Vault for a different request fails step 2 (signature verification fails because `cek_pub` does not match) and would also fail to decrypt under CEKpri.  \n> A container sealed by the CAS to the Attester\u2019s CEKpub fails step 2 when verification material is configured, because the CAS does not possess the Secret Vault\u2019s container-signing key.\n\n### 4. Minor consistency notes (optional but cleaner)\n- In the early Retrieval bullet, the phrase \u201cand signed by the Secret Vault so that the Attester can authenticate the sealer\u201d is fine.\n- The sentence \u201canyone who saw CEKpub could seal a container of its own choosing\u201d is accurate and should stay; it correctly describes the pre-signature hole.\n- The processing-order list itself is clear and correctly places signature verification before unsealing.\n\nNo other substantive inaccuracies jumped out. The design (signature over the sealed container including `cek_pub`, required for secrets, verification material attested) is sound once the wording stops implying that cross-CEK replay was the primary threat being closed.",
+          "createdAt": "2026-12-23T15:43:00Z",
+          "updatedAt": "2026-12-23T15:43:00Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgnf2CA",
+          "commit": {
+            "abbreviatedOid": "d19d4bc"
+          },
+          "author": "swethas1992",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T17:25:49Z",
+          "updatedAt": "2026-12-23T17:25:49Z",
+          "comments": [
+            {
+              "originalPosition": 91,
+              "body": "Updated ",
+              "createdAt": "2026-12-23T17:25:49Z",
+              "updatedAt": "2026-12-23T17:25:49Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgngNxw",
+          "commit": {
+            "abbreviatedOid": "d19d4bc"
+          },
+          "author": "swethas1992",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-23T17:26:16Z",
+          "updatedAt": "2026-12-23T17:26:16Z",
+          "comments": [
+            {
+              "originalPosition": 108,
+              "body": "Updated ",
+              "createdAt": "2026-12-23T17:26:16Z",
+              "updatedAt": "2026-12-23T17:26:16Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABgp0JmQ",
+          "commit": {
+            "abbreviatedOid": "d19d4bc"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "APPROVED",
+          "body": "The only thing I found a little strange in this PR is that it contains mentions of fetching public information via Retrieve. It was never an intended use case, but for now I'm leaving it in place because I don't see how it can hurt.\n",
+          "createdAt": "2026-12-23T20:17:08Z",
+          "updatedAt": "2026-12-23T20:17:08Z",
           "comments": []
         }
       ]
