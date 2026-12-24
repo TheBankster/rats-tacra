@@ -1778,7 +1778,7 @@ Table of Contents
    Remote Attestation adds a trigger for revocation: when a platform
    vulnerability leads the Verifier to reject Evidence it used to
    accept, for example Evidence from affected firmware versions.  As
-   noted already credentials already issued based on such Evidence stay
+   noted above, credentials already issued based on such Evidence stay
    valid until they expire or are revoked (Section 3.3 of [RFC5280]).
    Revoking credentials requires the Credential Authority to know which
    Attestation Results each credential was issued on, from its own
