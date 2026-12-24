@@ -121,6 +121,7 @@ Table of Contents
      7.3.  Credential Hint
      7.4.  Credential Scope
      7.5.  CAS Client Authentication to CAS Server
+     7.6.  Credential and Key Lifetime
    8.  IANA Considerations
    9.  References
      9.1.  Normative References
@@ -1758,6 +1759,37 @@ Table of Contents
    Whether CAS Client authentication must be bound to Attester
    authentication is left to protocol profiles.
 
+7.6.  Credential and Key Lifetime
+
+   A credential remains usable after the Evidence it was issued on has
+   aged:
+
+   *  A certificate remains valid until expired or revoked
+      (Section 6.1.3 of [RFC5280]).
+
+   *  A JSON Web Token that carries an "exp" claim, remains valid until
+      that time (Section 4.1.4 of [RFC7519]).
+
+   Short-lived certificates are an alternative to revocation
+   ([RFC8739]), and the CA can reissue them automatically from the same
+   CSR.  A credential re-acquired through Acquire-Credential is instead
+   re-attested each time, limited only by the time at which the
+   Attester's Evidence is no longer accepted.  Issuance conditioned on
+   Remote Attestation adds a trigger for revocation: when a platform
+   vulnerability leads the Verifier to reject Evidence it used to
+   accept, for example Evidence from affected firmware versions.  As
+   noted above, credentials already issued based on such Evidence stay
+   valid until they expire or are revoked (Section 3.3 of [RFC5280]).
+   Revoking credentials requires the Credential Authority to know which
+   Attestation Results each credential was issued on, from its own
+   records or from the credential itself.  Once retrieved, a credential
+   cannot be recalled from an Attester that has received it: when the
+   Evidence it was released on is later found untrustworthy, the
+   credential has to be revoked or replaced, in the Secret Vault and at
+   the RATS-unaware Relying Parties that accept it, which affects every
+   Attester that shares it.  Deleting CSKpri and CEKpri happens inside
+   the Attesting Environment and is outside the scope of this document.
+
 8.  IANA Considerations
 
    This document has no IANA actions.
@@ -1884,6 +1916,13 @@ Table of Contents
               Kasten, "Automatic Certificate Management Environment
               (ACME)", RFC 8555, DOI 10.17487/RFC8555, March 2019,
               <https://www.rfc-editor.org/rfc/rfc8555>.
+
+   [RFC8739]  Sheffer, Y., Lopez, D., Gonzalez de Dios, O., Pastor
+              Perales, A., and T. Fossati, "Support for Short-Term,
+              Automatically Renewed (STAR) Certificates in the Automated
+              Certificate Management Environment (ACME)", RFC 8739,
+              DOI 10.17487/RFC8739, March 2020,
+              <https://www.rfc-editor.org/rfc/rfc8739>.
 
    [RFC9266]  Whited, S., "Channel Bindings for TLS 1.3", RFC 9266,
               DOI 10.17487/RFC9266, July 2022,
