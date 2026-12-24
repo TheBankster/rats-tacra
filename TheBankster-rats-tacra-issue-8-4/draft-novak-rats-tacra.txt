@@ -1765,7 +1765,7 @@ Table of Contents
    aged:
 
    *  A certificate remains valid until expired or revoked
-      (Section 6.1.3 of [RFC5280])
+      (Section 6.1.3 of [RFC5280]).
 
    *  A JSON Web Token that carries an "exp" claim, remains valid until
       that time (Section 4.1.4 of [RFC7519]).
