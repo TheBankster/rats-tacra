@@ -918,7 +918,7 @@ A credential remains usable after the Evidence it was issued on has aged:
 Short-lived certificates are an alternative to revocation ({{?RFC8739}}), and the CA can reissue them automatically from the same CSR.
 A credential re-acquired through Acquire-Credential is instead re-attested each time, limited only by the time at which the Attester's Evidence is no longer accepted.
 Issuance conditioned on Remote Attestation adds a trigger for revocation: when a platform vulnerability leads the Verifier to reject Evidence it used to accept, for example Evidence from affected firmware versions.
-As noted already credentials already issued based on such Evidence stay valid until they expire or are revoked (Section 3.3 of {{RFC5280}}).
+As noted above, credentials already issued based on such Evidence stay valid until they expire or are revoked (Section 3.3 of {{RFC5280}}).
 Revoking credentials requires the Credential Authority to know which Attestation Results each credential was issued on, from its own records or from the credential itself.
 Once retrieved, a credential cannot be recalled from an Attester that has received it: when the Evidence it was released on is later found untrustworthy, the credential has to be revoked or replaced, in the Secret Vault and at the RATS-unaware Relying Parties that accept it, which affects every Attester that shares it.
 Deleting CSKpri and CEKpri happens inside the Attesting Environment and is outside the scope of this document.
