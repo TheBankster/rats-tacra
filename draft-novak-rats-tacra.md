@@ -912,7 +912,7 @@ Whether CAS Client authentication must be bound to Attester authentication is le
 
 A credential remains usable after the Evidence it was issued on has aged:
 
-* A certificate remains valid until expired or revoked (Section 6.1.3 of {{RFC5280}})
+* A certificate remains valid until expired or revoked (Section 6.1.3 of {{RFC5280}}).
 * A JSON Web Token that carries an "exp" claim, remains valid until that time (Section 4.1.4 of {{RFC7519}}).
 
 Short-lived certificates are an alternative to revocation ({{?RFC8739}}, and the CA can reissue them automatically from the same CSR.
