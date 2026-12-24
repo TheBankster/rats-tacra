@@ -1058,7 +1058,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">Novak, et al.</td>
-<td class="center">Expires 26 June 2027</td>
+<td class="center">Expires 27 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1071,12 +1071,12 @@ svg {
 <dd class="internet-draft">draft-novak-rats-tacra-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-23" class="published">23 December 2026</time>
+<time datetime="2026-12-24" class="published">24 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Informational</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-26">26 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-27">27 June 2027</time></dd>
 <dt class="label-authors">Authors:</dt>
 <dd class="authors">
 <div class="author">
@@ -1145,7 +1145,7 @@ Likewise, the choice between RATS Passport and Background Check models is made o
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 26 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 27 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1731,6 +1731,7 @@ Existing CAS Clients are extended to support Remote Attestation via dedicated CA
 If a Credential Type specified by the Attester is unavailable due to Credential Acquisition System limitations, an error will result.
 It is an administrative error to pair an Attester with a Credential Acquisition System that is unable to supply it with the Credential Type(s) it requires.<a href="#section-4.4-3" class="pilcrow">¶</a></p>
 <p id="section-4.4-4">The Credential Acquisition Server implements the server side of the corresponding Credential Acquisition Mechanism and interacts with the RATS Verifier, the Identity Provider (e.g., a Credential Authority for minting new certificates) and the Secret Vault for fetching existing keys or credentials, on the Attester's behalf (Goal 7).
+For authenticated Retrieval, the Attester holds a Secret Vault verification key or PKIX trust anchor rather than connecting to a specific Secret Vault endpoint; using a PKIX trust anchor with <code>x5c</code> (<a href="#container" class="auto internal xref">Section 4.6</a>) keeps individual Secret Vault instances and key rotations transparent to the Attester (Goal 7).
 The Credential Types supported by this Architecture are limited only by what the Credential Acquisition System can support (Goal 2).
 Existing Credential Acquisition Servers are extended to support Remote Attestation via dedicated CAS Server Plug-ins.
 The CAS Server's interactions with the Verifier are those of a conduit, not of a Relying Party.
@@ -1750,7 +1751,7 @@ In both cases, the associated secrets remain opaque to the CAS at all times (Goa
             <p id="section-4.4-7.1.1">Enrollment: the Credential Acquisition Interface generates a CSK and a CSR. The CSR carries CSKpub and, being self-signed, proves possession of CSKpri. The CSR <span class="bcp14">MUST</span> be bound to the Evidence as specified in <a href="#binding" class="auto internal xref">Section 4.5</a>, so that the Credential Authority can be sure the CSR was produced on the Attester's platform that the Evidence describes. Carrying Evidence inside the CSR (<span>[<a href="#CSR-ATTEST" class="cite xref">CSR-ATTEST</a>]</span>) does not replace this binding.<a href="#section-4.4-7.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-4.4-7.2">
-            <p id="section-4.4-7.2.1">Retrieval: the Credential Acquisition Interface generates an asymmetric encryption key CEK. CEKpub <span class="bcp14">MUST</span> be bound to the Evidence as specified in <a href="#binding" class="auto internal xref">Section 4.5</a>. The resulting secrets are sealed to CEKpub, so that only the Attester in possession of CEKpri can read them (<a href="#container" class="auto internal xref">Section 4.6</a>).<a href="#section-4.4-7.2.1" class="pilcrow">¶</a></p>
+            <p id="section-4.4-7.2.1">Retrieval: the Credential Acquisition Interface generates an asymmetric encryption key CEK. CEKpub <span class="bcp14">MUST</span> be bound to the Evidence as specified in <a href="#binding" class="auto internal xref">Section 4.5</a>. The resulting secrets are sealed to CEKpub so that only the Attester in possession of CEKpri can read them, and signed by the Secret Vault so that the Attester can authenticate the sealer (<a href="#container" class="auto internal xref">Section 4.6</a>).<a href="#section-4.4-7.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-4.4-8">During both Enrollment and Retrieval, the Attester <span class="bcp14">MAY</span> supply a Credential Hint.
@@ -1895,10 +1896,9 @@ A RATS Relying Party <span class="bcp14">MUST NOT</span> issue or release a cred
         </h3>
 <p id="section-4.6-1">In Retrieval, the Secret Vault releases a credential bundle inside a container sealed to CEKpub (<a href="#binding" class="auto internal xref">Section 4.5</a>).
 The CAS carries CEKpub and the container, and it is not trusted (<a href="#untrusted-cas" class="auto internal xref">Section 7.2</a>).
-Sealing keeps the bundle from the CAS.
-It does not tell the Attester who sealed it: anyone who saw CEKpub can seal a container to it.
-This architecture accepts that.
-What the Attester then holds is stated in <a href="#untrusted-cas" class="auto internal xref">Section 7.2</a>.<a href="#section-4.6-1" class="pilcrow">¶</a></p>
+Sealing keeps the bundle confidential from the CAS, but encryption to CEKpub alone does not tell the Attester who sealed the container: anyone who saw CEKpub could seal a container of its own choosing.
+To authenticate the sealer across both classical and post-quantum KEMs, the Secret Vault signs the sealed container.
+HPKE Auth mode (Section 5.1.3 of <span>[<a href="#RFC9180" class="cite xref">RFC9180</a>]</span>) is not used because post-quantum and hybrid KEMs such as MLKEM768-P256 (<span>[<a href="#HPKE-PQ" class="cite xref">HPKE-PQ</a>]</span>) do not support Diffie-Hellman <code>AuthEncap</code>; signing the container keeps origin authentication independent of the HPKE suite.<a href="#section-4.6-1" class="pilcrow">¶</a></p>
 <p id="section-4.6-2">The container is an agreement between the Secret Vault that seals it and the Attester that opens it.
 The Credential Acquisition Mechanism carries it and does not read it, so this document specifies it, and a protocol profile names only the suites a Secret Vault accepts.
 The construction is as follows.<a href="#section-4.6-2" class="pilcrow">¶</a></p>
@@ -1914,6 +1914,9 @@ The construction is as follows.<a href="#section-4.6-2" class="pilcrow">¶</a></
 </li>
           <li id="section-4.6-3.4">
             <p id="section-4.6-3.4.1">The container carries the encapsulated key, the ciphertext and the associated data, and names its suite.<a href="#section-4.6-3.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-4.6-3.5">
+            <p id="section-4.6-3.5.1">For authenticated Retrieval (required when releasing secrets), the Secret Vault signs the container over <code>sig_input</code> below with its container-signing key and carries the result in the <code>signature</code> member.<a href="#section-4.6-3.5.1" class="pilcrow">¶</a></p>
 </li>
         </ol>
 <p id="section-4.6-4">The mandatory HPKE suite is KEM DHKEM(P-256, HKDF-SHA256) (identifier 0x0010), KDF HKDF-SHA256 (0x0001) and AEAD AES-256-GCM (0x0002), all of <span>[<a href="#RFC9180" class="cite xref">RFC9180</a>]</span>.
@@ -1943,6 +1946,14 @@ encrypted-credential-bundle = {
     ? handle: text .b64u bytes,
     ? credential_hint: text,
   },
+  ? signature: container-signature,
+}
+
+container-signature = {
+  alg: text,
+  sig: text .b64u bytes,
+  ? kid: text,
+  ? x5c: [+ text .b64u bytes],
 }
 
 credential-bundle = {
@@ -1969,18 +1980,79 @@ When the Secret Vault releases an <code>x509</code> or <code>wic</code> credenti
 The <code>type</code> of that item is the Credential Type of the certificate, its <code>format</code> is <code>pkcs8</code>, and its octets are a DER PrivateKeyInfo (<span>[<a href="#RFC5958" class="cite xref">RFC5958</a>]</span>).
 <code>kid</code>, <code>purpose</code>, <code>algorithm</code>, <code>exportable</code> and <code>shared</code> are the key-block attributes the Secret Vault's policy sets.
 <code>metadata</code> <span class="bcp14">MAY</span> carry <code>validity_seconds</code> (integer) and <code>secret_version</code> (string).<a href="#section-4.6-7" class="pilcrow">¶</a></p>
-<p id="section-4.6-8">The Attester, through its Credential Acquisition Interface, <span class="bcp14">MUST</span> refuse a container whose associated data does not name its Target, its freshness element and its Credential Hint, or whose suite it does not support.
-These checks come before it opens anything.
-After these checks pass, the Attester unseals the ciphertext using CEKpri.
-The Secret Vault's container for another request does not open, since it is not encrypted to the same CEKpub.
-The CAS can see CEKpub and therefore can seal a container of its own choosing to it instead of the one returned by the Secret Vault.
-That container passes these checks and opens, and what the Attester then holds is stated in <a href="#untrusted-cas" class="auto internal xref">Section 7.2</a>.<a href="#section-4.6-8" class="pilcrow">¶</a></p>
-<p id="section-4.6-9">CEKpub travels in the encoding its KEM defines, and those octets are the subject of the binding (<a href="#binding" class="auto internal xref">Section 4.5</a>).
+<p id="section-4.6-8">In <code>container-signature</code>, <code>alg</code> names the signature algorithm using the IANA JSON Web Signature and Encryption Algorithms registry (<span>[<a href="#RFC7518" class="cite xref">RFC7518</a>]</span>).
+Implementations <span class="bcp14">MUST</span> support <code>ES256</code> (ECDSA using P-256 and SHA-256, with the fixed-length <code>R || S</code> signature encoding of Section 3.4 of <span>[<a href="#RFC7518" class="cite xref">RFC7518</a>]</span>).
+A Secret Vault and an Attester <span class="bcp14">MAY</span> use other signature algorithms from that registry, including post-quantum signature algorithms such as ML-DSA.
+The signature <code>sig</code> is computed over the length-prefixed octet string (using <code>len32</code> as in <a href="#binding" class="auto internal xref">Section 4.5</a>):<a href="#section-4.6-8" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.6-9">
+<pre>
+sig_input = len32(label)       || label
+         || len32(alg)         || alg
+         || len32(cek_pub)     || cek_pub
+         || len32(bundle_body) || bundle_body
+</pre><a href="#section-4.6-9" class="pilcrow">¶</a>
+</div>
+<p id="section-4.6-10">where:<a href="#section-4.6-10" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-4.6-11.1">
+            <p id="section-4.6-11.1.1"><code>label</code> is the ASCII string <code>tacra container-sig v1</code>, without a terminating NUL;<a href="#section-4.6-11.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-4.6-11.2">
+            <p id="section-4.6-11.2.1"><code>alg</code> is the UTF-8 encoding of <code>signature.alg</code>;<a href="#section-4.6-11.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-4.6-11.3">
+            <p id="section-4.6-11.3.1"><code>cek_pub</code> is the CEKpub octet string of the Retrieve-Credential request, in the exact encoding bound in <a href="#binding" class="auto internal xref">Section 4.5</a>;<a href="#section-4.6-11.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-4.6-11.4">
+            <p id="section-4.6-11.4.1"><code>bundle_body</code> is the JCS serialization (<span>[<a href="#RFC8785" class="cite xref">RFC8785</a>]</span>) of the <code>encrypted-credential-bundle</code> object with the <code>signature</code> member omitted.<a href="#section-4.6-11.4.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-4.6-12">Binding <code>cek_pub</code> into <code>sig_input</code> ties the Secret Vault's signature to the Attester's specific ephemeral key.
+A container sealed and signed for a different CEKpub therefore fails signature verification before decryption, even when its <code>aad</code> matches.
+<code>kid</code>, when present, identifies the Secret Vault's verification key.
+<code>x5c</code>, when present, carries a leaf-first PKIX certificate chain (<span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span>) whose leaf public key corresponds to the signing key, with each DER certificate encoded using <code>.b64u</code>.<a href="#section-4.6-12" class="pilcrow">¶</a></p>
+<p id="section-4.6-13">To preserve Design Goal 7 (Secret Vaults transparent to the Attester) and Design Goal 8 (no network access assumed at the Attester), the Attester obtains Secret Vault verification material out of band, either globally for its deployment or scoped per Target:<a href="#section-4.6-13" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-4.6-14.1">
+            <p id="section-4.6-14.1.1">Configured Secret Vault public keys (matched directly or via <code>kid</code>); or<a href="#section-4.6-14.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-4.6-14.2">
+            <p id="section-4.6-14.2.1">Configured PKIX trust anchors (<span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span>), allowing Secret Vault instances to change or rotate container-signing keys transparently without reconfiguring Attesters when <code>x5c</code> is included (Goal 7).
+When validating <code>x5c</code>, the Attester <span class="bcp14">MUST</span> validate the chain to a configured trust anchor per <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span>, verify that the leaf certificate authorizes digital signatures, and enforce an identity constraint on the leaf certificate (such as a Subject Alternative Name or dedicated Extended Key Usage), unless the trust anchor is dedicated exclusively to Secret Vault container-signing keys.<a href="#section-4.6-14.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-4.6-15">Secret Vault verification material (public keys, trust anchors, and identity constraints) <span class="bcp14">MUST</span> be part of the software or configuration that the Evidence attests (for example, measured image or attested configuration).
+Where a deployment supplies or modifies that verification material through an input not covered by the Evidence, whoever controls that input can replace the key or anchor and sign a container of its own (<a href="#untrusted-cas" class="auto internal xref">Section 7.2</a>).<a href="#section-4.6-15" class="pilcrow">¶</a></p>
+<p id="section-4.6-16">Validation per <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span> depends on the current time.
+Where the Attester's clock is an input that the Evidence does not cover (<a href="#freshness-kind" class="auto internal xref">Section 2.1</a>), the party that sets it can make an expired certificate validate again, and the Attester does not fetch revocation status (Goal 8).
+On such platforms, a deployment retires a container-signing key by updating the verification material (public keys or trust anchors) that the Evidence attests.<a href="#section-4.6-16" class="pilcrow">¶</a></p>
+<p id="section-4.6-17">When Retrieval releases bearer tokens, private keys, pre-shared keys, or any other secret whose substitution by the CAS would compromise the Attester (such as a key-encryption key), the Secret Vault <span class="bcp14">MUST</span> include <code>signature</code>.
+The Attester <span class="bcp14">MUST</span> hold attested Secret Vault verification material and <span class="bcp14">MUST</span> verify <code>signature</code> before unsealing the ciphertext with CEKpri.
+This authenticates that the container was sealed by the Secret Vault rather than forged by the CAS to the Attester's CEKpub.
+Unauthenticated Retrieval (omitting <code>signature</code> and Secret Vault verification material) <span class="bcp14">MUST NOT</span> be used for secrets; it is restricted to public material whose authenticity the Attester verifies independently (for example, a public certificate chaining to a trusted CA).<a href="#section-4.6-17" class="pilcrow">¶</a></p>
+<p id="section-4.6-18">The Attester, through its Credential Acquisition Interface, <span class="bcp14">MUST</span> perform the following checks in order:<a href="#section-4.6-18" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-4.6-19">
+<li id="section-4.6-19.1">
+            <p id="section-4.6-19.1.1">Before opening <code>ciphertext</code> with CEKpri, refuse a container whose <code>aad</code> does not name its Target, its freshness element and its Credential Hint, or whose <code>suite</code> it does not support.<a href="#section-4.6-19.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-4.6-19.2">
+            <p id="section-4.6-19.2.1">When Secret Vault verification material is configured, before opening <code>ciphertext</code> with CEKpri, refuse a container that omits <code>signature</code>, uses an unsupported or unconfigured <code>alg</code>, fails <code>x5c</code> validation (including its identity constraint), or fails signature verification over <code>sig_input</code>.<a href="#section-4.6-19.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-4.6-19.3">
+            <p id="section-4.6-19.3.1">Only after steps 1 and 2 pass, unseal <code>ciphertext</code> using CEKpri.<a href="#section-4.6-19.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-4.6-19.4">
+            <p id="section-4.6-19.4.1">When no Secret Vault verification material is configured (unauthenticated Retrieval), refuse any <code>credential-item</code> in the unsealed bundle that carries a secret (including <code>psk</code>, <code>api-key</code>, <code>jwt</code>, or an item with <code>format</code> <code>pkcs8</code>), since <code>Credential Type</code> <code>x509</code>, <code>wic</code>, or <code>wit</code> alone does not indicate before unsealing whether a private key item is present.<a href="#section-4.6-19.4.1" class="pilcrow">¶</a></p>
+</li>
+        </ol>
+<p id="section-4.6-20">A container that the Secret Vault sealed for a different request fails step 1 when its <code>aad</code> differs; when its <code>aad</code> matches, it fails step 2 where verification material is configured (because <code>cek_pub</code> does not match) and fails to unseal under CEKpri in any case.
+A container sealed by the CAS to the Attester's CEKpub fails step 2 when verification material is configured, because the CAS does not possess the Secret Vault's container-signing key (<a href="#untrusted-cas" class="auto internal xref">Section 7.2</a>).<a href="#section-4.6-20" class="pilcrow">¶</a></p>
+<p id="section-4.6-21">CEKpub travels in the encoding its KEM defines, and those octets are the subject of the binding (<a href="#binding" class="auto internal xref">Section 4.5</a>).
 For a Diffie-Hellman KEM that is the DER encoding of a SubjectPublicKeyInfo (<span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span>).
 For DHKEM(P-256, HKDF-SHA256) it is one for id-ecPublicKey on prime256v1 (<span>[<a href="#RFC5480" class="cite xref">RFC5480</a>]</span>), whose subjectPublicKey holds the uncompressed point (Section 2.2 of <span>[<a href="#RFC5480" class="cite xref">RFC5480</a>]</span>).
 Those 65 octets are the recipient public key that HPKE deserializes (Section 7.1.1 of <span>[<a href="#RFC9180" class="cite xref">RFC9180</a>]</span>).
 For the KEMs of <span>[<a href="#HPKE-PQ" class="cite xref">HPKE-PQ</a>]</span>, which have no SubjectPublicKeyInfo form, it is the encapsulation key itself.
-The Attesting Environment <span class="bcp14">MUST</span> generate a brand new CEK for each Retrieve-Credential request.<a href="#section-4.6-9" class="pilcrow">¶</a></p>
+The Attesting Environment <span class="bcp14">MUST</span> generate a brand new CEK for each Retrieve-Credential request.<a href="#section-4.6-21" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="summary-of-rats-roles">
@@ -2035,7 +2107,7 @@ The Attesting Environment <span class="bcp14">MUST</span> generate a brand new C
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Secret Vault</td>
               <td class="text-left" rowspan="1" colspan="1">RATS Relying Party</td>
-              <td class="text-left" rowspan="1" colspan="1">Invoked in the Retrieval variant of this architecture; seals what it releases to CEKpub, opaquely to CAS Client and CAS Server (<a href="#container" class="auto internal xref">Section 4.6</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">Invoked in the Retrieval variant of this architecture; seals what it releases to CEKpub and signs the container, opaquely to CAS Client and CAS Server (<a href="#container" class="auto internal xref">Section 4.6</a>)</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Credential Authority</td>
@@ -2238,7 +2310,7 @@ Here only the high-level description is provided.<a href="#section-5-1" class="p
 <p id="section-5.3-4">Returns:<a href="#section-5.3-4" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.3-5.1">
-            <p id="section-5.3-5.1.1">On success: wrapped (encrypted to CEKpub) credential of the requested type<a href="#section-5.3-5.1.1" class="pilcrow">¶</a></p>
+            <p id="section-5.3-5.1.1">On success: wrapped (encrypted to CEKpub and, for secret retrieval, signed by the Secret Vault; <a href="#container" class="auto internal xref">Section 4.6</a>) credential of the requested type<a href="#section-5.3-5.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-5.3-5.2">
             <p id="section-5.3-5.2.1">On failure: enumerated reason for failure, such as:<a href="#section-5.3-5.2.1" class="pilcrow">¶</a></p>
@@ -2424,7 +2496,7 @@ While the specification takes care to deliver bearer token credentials to the At
 <a href="#section-7.2" class="section-number selfRef">7.2. </a><a href="#name-trust-model-the-credential-" class="section-name selfRef">Trust Model: the Credential Acquisition System as an Untrusted Conduit</a>
         </h3>
 <p id="section-7.2-1">This section exists because in this architecture the Attester never communicates with the Verifier or the RATS Relying Party directly.
-Instead, all messages between the Attester and these services flow through the Credential Acquisition System, and the Attester need not know what those entities are.
+Instead, all messages between the Attester and these services flow through the Credential Acquisition System, and, aside from Secret Vault verification material held for authenticated Retrieval (<a href="#container" class="auto internal xref">Section 4.6</a>), the Attester need not know what those entities are.
 Transport security is therefore not end to end.
 There is a secure channel between the CAS Client and the CAS Server, and another between the CAS Server and the Verifier or the RATS Relying Party.
 The CAAPI between the Attester and the CAS Client is local to the Attester's system.
@@ -2435,7 +2507,7 @@ What a malicious CAS that delays, replays, rewrites or redirects messages can do
 <p id="section-7.2-2">What each party holds, and what bounds it:<a href="#section-7.2-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-7.2-3.1">
-            <p id="section-7.2-3.1.1">The Attester, with its Credential Acquisition Interface, holds CSKpri or CEKpri inside the environment its Evidence attests.
+            <p id="section-7.2-3.1.1">The Attester, with its Credential Acquisition Interface, holds CSKpri or CEKpri inside the environment its Evidence attests, and, for authenticated Retrieval, holds attested Secret Vault verification keys or PKIX trust anchors and identity constraints (<a href="#container" class="auto internal xref">Section 4.6</a>).
 It can produce Evidence over any value it chooses as the freshness input, and ask for any Target.
 The Verifier appraises its platform and the software it runs, and the Credential Authority or Secret Vault decides by its policy, not by what the Attester asks.<a href="#section-7.2-3.1.1" class="pilcrow">¶</a></p>
 </li>
@@ -2460,7 +2532,7 @@ What bounds them:<a href="#section-7.2-3.2.1" class="pilcrow">¶</a></p>
                 <p id="section-7.2-3.2.2.4.1">the Verifier(s) the RATS Relying Party trusts;<a href="#section-7.2-3.2.2.4.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-7.2-3.2.2.5">
-                <p id="section-7.2-3.2.2.5.1">the container sealed to CEKpub (<a href="#container" class="auto internal xref">Section 4.6</a>).<a href="#section-7.2-3.2.2.5.1" class="pilcrow">¶</a></p>
+                <p id="section-7.2-3.2.2.5.1">the container sealed to CEKpub and signed by the Secret Vault (<a href="#container" class="auto internal xref">Section 4.6</a>).<a href="#section-7.2-3.2.2.5.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </li>
@@ -2471,7 +2543,7 @@ It appraises Evidence and reports the user data it read. It decides nothing abou
           <li class="normal" id="section-7.2-3.4">
             <p id="section-7.2-3.4.1">The Credential Authority and the Secret Vault hold the issuance policy, the signing key or the secrets, and the Verifiers they trust.
 Each recomputes the binding from the request and from what it holds (<a href="#binding" class="auto internal xref">Section 4.5</a>), and checks the freshness element under the Freshness Kind of its policy.
-The Secret Vault seals what it releases to CEKpub (<a href="#container" class="auto internal xref">Section 4.6</a>).<a href="#section-7.2-3.4.1" class="pilcrow">¶</a></p>
+The Secret Vault seals what it releases to CEKpub and signs the container with its container-signing key (<a href="#container" class="auto internal xref">Section 4.6</a>).<a href="#section-7.2-3.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-7.2-4">The various attacks the CAS is capable of and their mitigations are listed below:<a href="#section-7.2-4" class="pilcrow">¶</a></p>
@@ -2549,17 +2621,18 @@ The binding names the Target, not the RATS Relying Party, and Evidence can reach
 </li>
               <li class="normal" id="section-7.2-5.5.2.4">
                 <p id="section-7.2-5.5.2.4.1">The CAS Server picks which Credential Authority or Secret Vault to use as the RATS Relying Party.
-A Credential Acquisition Mechanism <span class="bcp14">MAY</span> name that choice, the optional path segment of EST for instance (Section 3.2.2 of <span>[<a href="#RFC7030" class="cite xref">RFC7030</a>]</span>), and such a name is not the Target.<a href="#section-7.2-5.5.2.4.1" class="pilcrow">¶</a></p>
+A Credential Acquisition Mechanism <span class="bcp14">MAY</span> name that choice, the optional path segment of EST for instance (Section 3.2.2 of <span>[<a href="#RFC7030" class="cite xref">RFC7030</a>]</span>), and such a name is not the Target.
+For authenticated Retrieval, the CAS Server's choice of Secret Vault is bounded by the Secret Vault verification keys or PKIX trust anchors and identity constraints the Attester holds (<a href="#container" class="auto internal xref">Section 4.6</a>).<a href="#section-7.2-5.5.2.4.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </li>
           <li class="normal" id="section-7.2-5.6">
             <p id="section-7.2-5.6.1">Substitution of the response.
-In Retrieval, the CAS can return a container of its own making, sealed to CEKpub, which it saw in the request, or the Secret Vault's container for another request.
-The second was sealed to another CEK and cannot be unsealed.
-The first unseals, and the Attester then holds a credential of the CAS's choosing, not the one the Secret Vault released, which the CAS cannot read.
-What follows depends on the Credential Type: with an API key, the Attester's calls then run under the account the CAS chose.
-This architecture accepts that risk.<a href="#section-7.2-5.6.1" class="pilcrow">¶</a></p>
+In Retrieval, the CAS can try to return a container of its own making, sealed to CEKpub (which it saw in the request), or a Secret Vault's container from another request.
+A container from another request fails step 1 when its <code>aad</code> differs; when its <code>aad</code> matches, it fails signature verification before decryption where verification material is configured (because <code>cek_pub</code> does not match), and fails to unseal under CEKpri in any case.
+A container forged by the CAS, or returned by a Secret Vault the Attester does not trust, fails <code>signature</code> verification against the Attester's attested Secret Vault verification keys or PKIX trust anchors and identity constraints before CEKpri is used (<a href="#container" class="auto internal xref">Section 4.6</a>).
+Where a deployment lets an input that the Evidence does not cover supply or modify that verification material, the party that controls that input can substitute a key and sign a container of its own.
+Only if a deployment omits Secret Vault verification material (unauthenticated Retrieval) can the CAS substitute a container of its choosing, which is why <a href="#container" class="auto internal xref">Section 4.6</a> prohibits unauthenticated Retrieval for bearer tokens, private keys, pre-shared keys, and any other secret whose substitution would compromise the Attester (and requires the Attester to refuse secret items after unsealing when no verification material is configured).<a href="#section-7.2-5.6.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-7.2-5.7">
             <p id="section-7.2-5.7.1">The choice of Verifier in the Passport model.
@@ -2683,6 +2756,10 @@ In any given implementation, the CAS Client <span class="bcp14">MAY</span> still
 <dt id="RFC6234">[RFC6234]</dt>
         <dd>
 <span class="refAuthor">Eastlake 3rd, D.</span> and <span class="refAuthor">T. Hansen</span>, <span class="refTitle">"US Secure Hash Algorithms (SHA and SHA-based HMAC and HKDF)"</span>, <span class="seriesInfo">RFC 6234</span>, <span class="seriesInfo">DOI 10.17487/RFC6234</span>, <time datetime="2011-05" class="refDate">May 2011</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6234">https://www.rfc-editor.org/rfc/rfc6234</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7518">[RFC7518]</dt>
+        <dd>
+<span class="refAuthor">Jones, M.</span>, <span class="refTitle">"JSON Web Algorithms (JWA)"</span>, <span class="seriesInfo">RFC 7518</span>, <span class="seriesInfo">DOI 10.17487/RFC7518</span>, <time datetime="2015-05" class="refDate">May 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7518">https://www.rfc-editor.org/rfc/rfc7518</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC8174">[RFC8174]</dt>
         <dd>
