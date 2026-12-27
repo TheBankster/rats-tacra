@@ -613,7 +613,7 @@ In the logical Conveyance Relay role, the CAS Client and CAS Server do not assum
 In the Background Check model, the Conveyance Relay carries Evidence only; in the Passport model, the CAS Server also carries Attestation Results from the Verifier to the RATS Relying Party.
 
 As Section 6 of {{RFC9334}} permits, a concrete deployment MAY aggregate the logical Conveyance Relay role with another role inside a single deployed entity when operational or integration constraints require it.
-For example, a SPIRE Server combines the CAS Server and Credential Authority roles, a platform such as HushMesh combines the CAS Server and Verifier roles, and deployments backed by an unmodified HSM or Secret Vault may place the sealing front-end ("HSM Head") that retrieves secrets and seals them to CEKpub either inside the HSM's security boundary or co-located with the CAS Server:
+For example, in some deployments the CAS Server also acts as the Credential Authority, in some deployments it also acts as the Verifier, and in deployments backed by an unmodified HSM or Secret Vault, the sealing front-end ("HSM Head") that retrieves secrets and seals them to CEKpub may sit either inside the HSM's security boundary or co-located with the CAS Server:
 
 ~~~~ ascii-art
 Option 1 (co-located sealing; relaxes Goal 10):
@@ -625,11 +625,10 @@ Option 1 (co-located sealing; relaxes Goal 10):
 
 Option 2 (separate boundaries; preferred per Goal 10):
 +--------------+       +--------------------------------+
-|              |       |  +----------+   +-----------+  |
-|  CAS Server  |--------->| HSM Head |-->|    HSM    |  |
-|              |       |  +----------+   |  Backend  |  |
-+--------------+       |                 +-----------+  |
-                       +--------------------------------+
+|              |       | +----------+   +-------------+ |
+|  CAS Server  |-------->| HSM Head |-->| HSM Backend | |
+|              |       | +----------+   +-------------+ |
++--------------+       +--------------------------------+
 
 Outer boxes denote security boundaries; inner boxes denote
 functional components within the same boundary.
