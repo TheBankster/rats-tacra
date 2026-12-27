@@ -608,17 +608,17 @@ The Attesting Environment MUST generate a brand new CEK for each Retrieve-Creden
 Section 12.2 of {{RFC9334}} states that a relaying entity that is neither the Attester nor the intended Verifier should not expect to have access to Evidence.
 TACRA deliberately augments that model by defining the CAS Client and CAS Server as a Conveyance Relay.
 Because the Attester is not assumed to have network access (Goal 8) and does not know which Verifier or RATS Relying Party serves a Target (Goal 7), RATS Conceptual Messages travel through the CAS over hop-by-hop secure channels: local CAAPI between the Attester and the CAS Client, and authenticated, encrypted transport between the CAS Client, CAS Server, Verifier, and RATS Relying Party.
-The CAS Client and CAS Server do not assume the RATS Attester, Verifier, or Relying Party roles and MUST NOT appraise, modify, or fabricate Evidence or Attestation Results.
+The CAS Client and CAS Server do not assume the RATS Attester, Verifier, or Relying Party roles and MUST NOT appraise Evidence or Attestation Results; because Evidence and Attestation Results are signed by the Attester and Verifier respectively, the CAS cannot undetectably modify or fabricate them, and it MUST forward the outer CMW unmodified.
 In the Background Check model, the Conveyance Relay carries Evidence only; in the Passport model, the CAS Server also carries Attestation Results from the Verifier to the RATS Relying Party.
 
 To keep attestation payloads portable across Credential Acquisition Mechanisms (Goals 4 and 5) so that workloads and back-end services can switch between or combine mechanisms (such as EST, SPIFFE/SPIRE, and ACMEv2) without per-protocol Evidence framing, Evidence conveyed between the Attester, the CAS, and the Verifier (or RATS Relying Party), as well as Attestation Results relayed by the CAS Server in the Passport model, MUST be encapsulated in a RATS Conceptual Message Wrapper ({{RFC9999}}).
-A CMW record carries a single conceptual message with its media type or CoAP content format (and optional conceptual message indicator); a CMW collection (Section 3.3 of {{RFC9999}}) MAY be used when a composite or layered Attester ({{binding}}, such as a hardware quote paired with a nested vTPM quote) produces multiple pieces of Evidence.
+A CMW record (Section 3.1 of {{RFC9999}}, carrying the media type or CoAP content format, the conceptual message bytes, and an optional conceptual message indicator) carries a single Evidence or Attestation Results object; a CMW collection (Section 3.3 of {{RFC9999}}) MAY be used when a composite or layered Attester ({{binding}}, such as a hardware quote paired with a nested vTPM quote) produces multiple pieces of Evidence.
 Protocol profiles MUST specify the CMW serialization (`application/cmw+json` or `application/cmw+cbor`, Section 3 of {{RFC9999}}) and how the CMW is carried in the profile's messages.
 The CAS Client and CAS Server MUST treat the payload inside a CMW as opaque and forward the CMW unmodified; they MAY inspect outer wrapper metadata (such as media type or size) only to enforce profile policy or size limits.
 
 In baseline TACRA conveyance, the Evidence inside a CMW is signed rather than encrypted, so the Conveyance Relay can inspect it in transit ({{untrusted-cas}}).
-Deployments that cannot permit the CAS to read Evidence (and therefore require the confidentiality property of Section 12.2 of {{RFC9334}}) MAY use a profile that wraps Evidence encrypted end to end to the Verifier (for example, as an encrypted media type carried inside a CMW), keeping CMW conveyance and CAS routing unchanged.
-End-to-end Evidence encryption requires the Attester to hold an attested encryption key or trust anchor for the Verifier, which reduces Verifier transparency (Goal 7) and introduces the same attested-configuration requirement as Secret Vault verification material ({{container}}).
+Deployments that cannot permit the CAS to read Evidence (and therefore require the confidentiality property of Section 12.2 of {{RFC9334}}) MAY use a profile that wraps Evidence encrypted end to end to the Verifier's public key (for example, as an encrypted media type carried inside a CMW), keeping CMW conveyance and CAS routing unchanged.
+End-to-end Evidence encryption avoids shared symmetric keys across Attesters, but it requires provisioning and rotating an attested Verifier public encryption key or trust anchor at the Attester, which reduces Verifier transparency (Goal 7) and introduces the same attested-configuration requirement as Secret Vault verification material ({{container}}).
 
 ## Summary of RATS Roles
 
@@ -891,7 +891,7 @@ What the CAS reads.
 In the baseline conveyance mode ({{conveyance}}), Evidence inside a {{RFC9999}} CMW is signed rather than encrypted, so the CAS Client and the CAS Server can read it in transit.
 In the Passport model, the CAS Server can also inspect the Attestation Results it relays to the RATS Relying Party; in the Background Check model, Attestation Results travel directly between the Verifier and the RATS Relying Party and are not exposed to the CAS.
 Evidence identifies the platform, its firmware level and the launched software, and may identify the device (Section 7.2 and Section 11 of {{RFC9334}}).
-As {{conveyance}} explains, this is a deliberate augmentation of Section 12.2 of {{RFC9334}} driven by Design Goals 7 and 8; deployments that cannot allow the CAS to read Evidence can use a profile that wraps Verifier-encrypted Evidence inside CMW, at the cost of provisioning an attested Verifier encryption key to the Attester.
+As {{conveyance}} explains, this is a deliberate augmentation of Section 12.2 of {{RFC9334}} driven by Design Goals 7 and 8; deployments that cannot allow the CAS to read Evidence can use a profile that wraps Verifier-encrypted Evidence inside CMW, at the cost of provisioning and rotating an attested Verifier public encryption key or trust anchor at the Attester.
 What the CAS cannot read in any mode is CSKpri, CEKpri, and the secret the Secret Vault seals to CEKpub.
 
 The CAS Client SHOULD be outside the Attester's trust boundary.
