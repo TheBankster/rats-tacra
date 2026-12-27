@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-24T04:28:53.106619+00:00",
+  "timestamp": "2026-12-27T03:47:57.116308+00:00",
   "repo": "TheBankster/rats-tacra",
   "labels": [
     {
@@ -472,7 +472,7 @@
       "id": "I_kwDOULZBls8AAAABT6y_-g",
       "title": "Should this draft address key lifetime concepts, like rotation, deletion, revocation, etc.?",
       "url": "https://github.com/TheBankster/rats-tacra/issues/15",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "TheBankster",
       "authorAssociation": "OWNER",
       "assignees": [
@@ -481,8 +481,8 @@
       "labels": [],
       "body": "Should this draft address key lifetime concepts, like rotation, deletion, revocation, etc.?",
       "createdAt": "2026-09-29T13:53:52Z",
-      "updatedAt": "2026-10-06T13:52:08Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-24T15:01:03Z",
+      "closedAt": "2026-12-24T15:01:03Z",
       "comments": [
         {
           "author": "nikolaichuk7",
@@ -504,6 +504,13 @@
           "body": "Security Considerations, I think, as a subsection after Credential Scope: the scope says where a credential is honored, the lifetime says for how long. A possible text:\n\n> ## Credential and Key Lifetime\n>\n> A credential stays usable after the Evidence it was issued on has aged, for as long as it remains valid: a certificate while its validity period includes the current time and it is not revoked (Section 6.1.3 of {{RFC5280}}), a JSON Web Token that carries an \"exp\" claim, until that time (Section 4.1.4 of {{RFC7519}}).\n> Short-lived certificates are an alternative to revocation ({{?RFC8739}}, where the CA reissues them automatically from the same CSR); a credential re-acquired through Acquire-Credential is instead re-attested each time, so the sequence ends once the Attester's Evidence is no longer accepted.\n> Issuance conditioned on Remote Attestation adds a trigger for revocation: when a platform vulnerability leads the Verifier to reject Evidence it used to accept, for example Evidence from affected firmware versions, credentials already issued on such Evidence stay valid until they expire unless they are revoked (Section 3.3 of {{RFC5280}}).\n> Revoking them requires the Credential Authority to know which Attestation Results each credential was issued on, from its own records or from the credential itself.\n> A retrieved credential cannot be recalled from an Attester that has received it: when the Evidence it was released on is later found untrustworthy, the credential has to be revoked or replaced, in the Secret Vault and at the RATS-unaware Relying Parties that accept it, which affects every Attester that shares it.\n> Deleting CSKpri and CEKpri happens inside the Attesting Environment and is outside the scope of this document.\n\nThe fourth sentence relies on the one about Attestation Results in the credential from #4, which is in #18. I can send this as a separate PR.\n",
           "createdAt": "2026-09-30T22:06:38Z",
           "updatedAt": "2026-09-30T22:06:38Z"
+        },
+        {
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "body": "> ## Credential and Key Lifetime\n> A credential stays usable after the Evidence it was issued on has aged, for as long as it remains valid: a certificate while its validity period includes the current time and it is not revoked (Section 6.1.3 of {{RFC5280}}), a JSON Web Token that carries an \"exp\" claim, until that time (Section 4.1.4 of {{RFC7519}}). Short-lived certificates are an alternative to revocation ({{?RFC8739}}, where the CA reissues them automatically from the same CSR); a credential re-acquired through Acquire-Credential is instead re-attested each time, so the sequence ends once the Attester's Evidence is no longer accepted. Issuance conditioned on Remote Attestation adds a trigger for revocation: when a platform vulnerability leads the Verifier to reject Evidence it used to accept, for example Evidence from affected firmware versions, credentials already issued on such Evidence stay valid until they expire unless they are revoked (Section 3.3 of {{RFC5280}}). Revoking them requires the Credential Authority to know which Attestation Results each credential was issued on, from its own records or from the credential itself. A retrieved credential cannot be recalled from an Attester that has received it: when the Evidence it was released on is later found untrustworthy, the credential has to be revoked or replaced, in the Secret Vault and at the RATS-unaware Relying Parties that accept it, which affects every Attester that shares it. Deleting CSKpri and CEKpri happens inside the Attesting Environment and is outside the scope of this document.\n\nText edited slightly for readability and now part of this PR: https://github.com/TheBankster/rats-tacra/pull/46",
+          "createdAt": "2026-12-24T13:36:19Z",
+          "updatedAt": "2026-12-24T13:36:19Z"
         }
       ]
     },
@@ -689,9 +696,31 @@
       "labels": [],
       "body": "RFC 9334 \u00a73.1: an Attester has an **Attesting Environment** and a **Target Environment**. Claims are collected from the Target Environment.\n\nThis draft defines **Target** as the RATS-unaware Relying Party the Attester wants credentials for. That term is load-bearing: it is in CAAPI, in the binding digest, in HPKE `info`/AAD, and in policy.\n\nRATS will reject this on sight. Every RATS document after 9334 imports those two environment names.\n\n**Fix:** Rename. Candidates: `audience`, `credential-audience`, `rup-id`, `service-name`. Keep \u201cTarget Environment\u201d for the attested workload.",
       "createdAt": "2026-10-31T18:33:21Z",
-      "updatedAt": "2026-10-31T18:44:09Z",
+      "updatedAt": "2026-12-24T15:42:41Z",
       "closedAt": null,
-      "comments": []
+      "comments": [
+        {
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "body": "> RFC 9334 \u00a73.1: an Attester has an **Attesting Environment** and a **Target Environment**. Claims are collected from the Target Environment.\n> \n> This draft defines **Target** as the RATS-unaware Relying Party the Attester wants credentials for. That term is load-bearing: it is in CAAPI, in the binding digest, in HPKE `info`/AAD, and in policy.\n> \n> RATS will reject this on sight. Every RATS document after 9334 imports those two environment names.\n> \n> **Fix:** Rename. Candidates: `audience`, `credential-audience`, `rup-id`, `service-name`. Keep \u201cTarget Environment\u201d for the attested workload.\n\nThis is load bearing indeed, so it will be large change to carry, but I do believe that RATS will reject Target \"on sight\" so my vote is to replace it with \"Audience\" everywhere. That would match JWT and is a well-known term in the industry. It also works for \"Audience\" == Empty for \"self\".",
+          "createdAt": "2026-12-24T15:29:23Z",
+          "updatedAt": "2026-12-24T15:29:23Z"
+        },
+        {
+          "author": "nikolaichuk7",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Audience works, and for the empty value too. Three facts for carrying it:\n\n- The binding does not change: it covers the octets of the value, not its name, so the digests and the test vectors stay.\n- On the wire the name is the member `target` of the EST messages and of the `aad` of the container; the fields of CAAPI keep their numbers.\n- One caution for RATS readers: an EAT has an audience of its own, the `aud` claim (RFC 9711; Section 3.1.3 of RFC 8392), which names who the Evidence or the Attestation Results are for. The definition can say that the Audience of TACRA is the party the credential is for.\n\nIn the code I would carry it after TWI-Unified-Model/tacra#59 and the two pull requests of the copies, one pull request per repository.\n",
+          "createdAt": "2026-12-24T15:40:30Z",
+          "updatedAt": "2026-12-24T15:40:30Z"
+        },
+        {
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "body": "\"The party the credential is for\" is ambiguous -- it is the party the\r\ncredential will be used to authenticate to.\r\n\r\nOn Thu, Dec 24, 2026 at 7:40\u202fAM Serhii Nikolaichuk ***@***.***>\r\nwrote:\r\n\r\n> *nikolaichuk7* left a comment (TheBankster/rats-tacra#30)\r\n> <https://github.com/TheBankster/rats-tacra/issues/30#issuecomment-8038203919>\r\n>\r\n> Audience works, and for the empty value too. Three facts for carrying it:\r\n>\r\n>    - The binding does not change: it covers the octets of the value, not\r\n>    its name, so the digests and the test vectors stay.\r\n>    - On the wire the name is the member target of the EST messages and of\r\n>    the aad of the container; the fields of CAAPI keep their numbers.\r\n>    - One caution for RATS readers: an EAT has an audience of its own, the\r\n>    aud claim (RFC 9711; Section 3.1.3 of RFC 8392), which names who the\r\n>    Evidence or the Attestation Results are for. The definition can say that\r\n>    the Audience of TACRA is the party the credential is for.\r\n>\r\n> In the code I would carry it after TWI-Unified-Model/tacra#59\r\n> <https://github.com/TWI-Unified-Model/tacra/pull/59> and the two pull\r\n> requests of the copies, one pull request per repository.\r\n>\r\n> \u2014\r\n> Reply to this email directly, view it on GitHub\r\n> <https://github.com/TheBankster/rats-tacra/issues/30?email_source=notifications_author_comment&email_token=AKPG2YCD6SYO3WNAHX6WFA357U2IJBFGORXXA2LDOOJIFJLWMFWHKZNKGEZTKNBRGIYTMMRSUR2HS4DFVJZGK4DPONUXI33SPGBKK5TBNR2WLKRWGEZTQMZWGYZDSMVEOR4XAZNFNFZXG5LFVJQXI5DSNFRHK5DFOOKIFJLWMFWHKZNEORZHKZNENZQW2ZN3ORUHEZLBMRPXAYLSORUWG2LQMFXHIX3BMN2GS5TJOR4YFJLWMFWHKZNEORZHKZNENZQW2ZNOO5QXIY3IL5QWG5DJOZUXI6MCUV3GC3DVMWSWS43TOVS2I3TBNVS2W5DIOJSWCZC7OR4XAZMCUV3GC3DVMWUTCNRUHA4DQMBTG2SG4YLNMWUGCY3UN5ZF62LEU52HE2LHM5SXFJTDOJSWC5DFVRZXKYTKMVRXIX3UPFYGLLCJONZXKZKDN5WW2ZLOOQ&notification_id=%2FTheBankster%2Frats-tacra%2Fissues%2F30%23issuecomment-8038203919#issuecomment-8038203919>\r\n> or unsubscribe\r\n> <https://github.com/notifications/unsubscribe-auth/AKPG2YBEKU2SVUN4OEAVZ4L57U2IJBFGORXXA2LDOOJIFJLWMFWHKZNKGEZTKNBRGIYTMMRSUR2HS4DFVJZGK4DPONUXI33SPGBKK5TBNR2WLKRWGEZTQMZWGYZDSMVEOR4XAZNFNFZXG5LFVJQXI5DSNFRHK5DFOOKIFJLWMFWHKZNEORZHKZNENZQW2ZN3ORUHEZLBMRPXAYLSORUWG2LQMFXHIX3BMN2GS5TJOR4YFJLWMFWHKZNEORZHKZNENZQW2ZNOO5QXIY3IL5QWG5DJOZUXI6MCUV3GC3DVMWSWS43TOVS2I3TBNVS2W5DIOJSWCZC7OR4XAZMCUV3GC3DVMWUTCNRUHA4DQMBTG2SG4YLNMWUGCY3UN5ZF62LEVRZXKYTKMVRXIX3UPFYGLLCJONZXKZKDN5WW2ZLOOSTXI4TJM5TWK4VGMNZGKYLUMU>\r\n> .\r\n> You are receiving this email because you commented on the thread.\r\n>\r\n> Triage notifications on the go with GitHub Mobile for iOS\r\n> <https://apps.apple.com/app/apple-store/id1477376905?ct=notification-email&mt=8&pt=524675>\r\n> or Android\r\n> <https://play.google.com/store/apps/details?id=com.github.android&referrer=utm_campaign%3Dnotification-email%26utm_medium%3Demail%26utm_source%3Dgithub>\r\n> .\r\n>\r\n>\r\n",
+          "createdAt": "2026-12-24T15:42:41Z",
+          "updatedAt": "2026-12-24T15:42:41Z"
+        }
+      ]
     },
     {
       "number": 31,
@@ -721,9 +750,24 @@
       "labels": [],
       "body": "RFC 9334 \u00a712.2: a relaying entity that is neither Attester nor intended Verifier \u201cshould not expect to have access to the Evidence.\u201d\n\nTACRA makes the CAS exactly that relay, in the clear, and says \u201cThis architecture accepts that the CAS reads Evidence and Attestation Results.\u201d Passport mode also gives the CAS the AR.\n\nThat is a deliberate architecture change, not a footnote. RATS will treat it as an augmentation of 9334 that needs its own role (Conveyance / CMW relay) and a Privacy Considerations section, not an \u201caccepted\u201d exception.\n\nRelated gap: **RFC 9999 (CMW)** is the RATS way to wrap Evidence/AR for conveyance. This draft never mentions it. ACME-RATS already requires CMW.",
       "createdAt": "2026-10-31T18:36:49Z",
-      "updatedAt": "2026-10-31T18:36:49Z",
+      "updatedAt": "2026-12-24T12:59:44Z",
       "closedAt": null,
-      "comments": []
+      "comments": [
+        {
+          "author": "swethas1992",
+          "authorAssociation": "CONTRIBUTOR",
+          "body": "Now that #43 is merged, I can take on #32 and #37 next: defining the CAS Conveyance Relay augmentation to RFC 9334 Section 12.2 with RFC 9999 (CMW), and adding a top-level Privacy Considerations section (RFC 6973 + RFC 9334 Section 11) covering CAS, Verifier, RATS RP, and RUP exposure plus mitigations.\n\nCouple questions before I draft:\n- Do you prefer one combined PR closing both #32 and #37, or two separate PRs?\n- Should RFC 9999 CMW be `SHOULD` at the architecture level (leaving JSON vs. CBOR framing to profiles like `lamps-tacra-est`), or `MUST`?",
+          "createdAt": "2026-12-24T05:51:07Z",
+          "updatedAt": "2026-12-24T05:51:07Z"
+        },
+        {
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "body": "Swetha,\r\nI think two PRs are better since the issues are unrelated. But if it's\r\neasier for you to do one, that's okay too.\r\nOn your second question, barring some strong reason to do the opposite, a\r\nMUST in the core architecture is better, because it gives protocols built\r\non top of it less variability, and thus makes it easier to switch one CAS\r\nprotocol for another. Our demo already has a workload switching seamlessly\r\nbetween SPIRE and EST, and in the near future we'll be making them work\r\nside-by-side (so, e.g. ACMEv2 for x.509, SPIRE for JWT, etc.)\r\n\r\nAs always, all my reasoning can and should be questioned at all times. So\r\nthese are just opinions.\r\n\r\nOn Wed, Dec 23, 2026 at 9:51\u202fPM Swetha Srinivasan ***@***.***>\r\nwrote:\r\n\r\n> *swethas1992* left a comment (TheBankster/rats-tacra#32)\r\n> <https://github.com/TheBankster/rats-tacra/issues/32#issuecomment-8022581945>\r\n>\r\n> Now that #43 <https://github.com/TheBankster/rats-tacra/pull/43> is\r\n> merged, I can take on #32\r\n> <https://github.com/TheBankster/rats-tacra/issues/32> and #37\r\n> <https://github.com/TheBankster/rats-tacra/issues/37> next: defining the\r\n> CAS Conveyance Relay augmentation to RFC 9334 Section 12.2 with RFC 9999\r\n> (CMW), and adding a top-level Privacy Considerations section (RFC 6973 +\r\n> RFC 9334 Section 11) covering CAS, Verifier, RATS RP, and RUP exposure plus\r\n> mitigations.\r\n>\r\n> Couple questions before I draft:\r\n>\r\n>    - Do you prefer one combined PR closing both #32\r\n>    <https://github.com/TheBankster/rats-tacra/issues/32> and #37\r\n>    <https://github.com/TheBankster/rats-tacra/issues/37>, or two separate\r\n>    PRs?\r\n>    - Should RFC 9999 CMW be SHOULD at the architecture level (leaving\r\n>    JSON vs. CBOR framing to profiles like lamps-tacra-est), or MUST?\r\n>\r\n> \u2014\r\n> Reply to this email directly, view it on GitHub\r\n> <https://github.com/TheBankster/rats-tacra/issues/32?email_source=notifications_author&email_token=AKPG2YECKCT6PGUN5PCRK5D57SVGDBFGORXXA2LDOOJIFJLWMFWHKZNKGEZTKNBRGIYTMMRSUR2HS4DFVJZGK4DPONUXI33SPGBKK5TBNR2WLKRWGEZTQMZZGY3TSNFEOR4XAZNFNFZXG5LFVJQXI5DSNFRHK5DFOOKIFJLWMFWHKZNEORZHKZNENZQW2ZN3ORUHEZLBMRPXAYLSORUWG2LQMFXHIX3BMN2GS5TJOR4YFJLWMFWHKZNEORZHKZNENZQW2ZNOO5QXIY3IL5QWG5DJOZUXI6MCUV3GC3DVMWSWS43TOVS2I3TBNVS2W5DIOJSWCZC7OR4XAZMCUV3GC3DVMWUDEMZSGQ3DMNBTURXGC3LFVBQWG5DPOJPWSZFHORZGSZ3HMVZKMY3SMVQXIZNMON2WE2TFMN2F65DZOBS2YSLTON2WKQ3PNVWWK3TU&notification_id=%2FTheBankster%2Frats-tacra%2Fissues%2F32%23issuecomment-8022581945#issuecomment-8022581945>\r\n> or unsubscribe\r\n> <https://github.com/notifications/unsubscribe-auth/AKPG2YHMMXFYHWWPFUDVRPT57SVGDBFGORXXA2LDOOJIFJLWMFWHKZNKGEZTKNBRGIYTMMRSUR2HS4DFVJZGK4DPONUXI33SPGBKK5TBNR2WLKRWGEZTQMZZGY3TSNFEOR4XAZNFNFZXG5LFVJQXI5DSNFRHK5DFOOKIFJLWMFWHKZNEORZHKZNENZQW2ZN3ORUHEZLBMRPXAYLSORUWG2LQMFXHIX3BMN2GS5TJOR4YFJLWMFWHKZNEORZHKZNENZQW2ZNOO5QXIY3IL5QWG5DJOZUXI6MCUV3GC3DVMWSWS43TOVS2I3TBNVS2W5DIOJSWCZC7OR4XAZMCUV3GC3DVMWUDEMZSGQ3DMNBTURXGC3LFVBQWG5DPOJPWSZFMON2WE2TFMN2F65DZOBS2YSLTON2WKQ3PNVWWK3TUU52HE2LHM5SXFJTDOJSWC5DF>\r\n> .\r\n> You are receiving this email because you authored the thread.\r\n>\r\n> Triage notifications on the go with GitHub Mobile for iOS\r\n> <https://apps.apple.com/app/apple-store/id1477376905?ct=notification-email&mt=8&pt=524675>\r\n> or Android\r\n> <https://play.google.com/store/apps/details?id=com.github.android&referrer=utm_campaign%3Dnotification-email%26utm_medium%3Demail%26utm_source%3Dgithub>\r\n> .\r\n>\r\n>\r\n",
+          "createdAt": "2026-12-24T12:59:44Z",
+          "updatedAt": "2026-12-24T12:59:44Z"
+        }
+      ]
     },
     {
       "number": 33,
@@ -4880,7 +4924,7 @@
       "labels": [],
       "body": "Closes #33.\n\nAdds origin authentication to the Retrieval container so an untrusted CAS cannot substitute a container of its own choosing when sealing to `CEKpub` (covering bearer tokens, private keys, PSKs, and the `kek` case in #41).\n\nChanges in `draft-novak-rats-tacra.md`:\n- Keeps HPKE in base mode (Section 5.1.1 of RFC 9180) and authenticates the sealer with a Secret Vault signature instead of HPKE `mode_auth`, since post-quantum and hybrid KEMs (`MLKEM768-P256` in `[HPKE-PQ]`) do not support DH-based `AuthEncap`.\n- Extends `encrypted-credential-bundle` CDDL in Section 4.6 with `? signature: container-signature` (`alg`, `sig`, optional `kid`, optional `.b64u` leaf-first `x5c`) and defines `sig_input` using Section 4.5's `len32` prefix encoding over label `tacra container-sig v1`, `alg`, `cek_pub`, and the JCS serialization (RFC 8785) of the bundle without `signature`. Binding `cek_pub` catches cross-request replay before HPKE decryption.\n- Makes `ES256` (RFC 7518 Section 3.4) mandatory to implement and allows other IANA JWS algorithms, including ML-DSA.\n- Preserves Design Goal 8 by provisioning Secret Vault verification material out of band (raw public keys or PKIX trust anchors with `x5c` for signing-key rotation without reconfiguring Attesters) and requiring verification before unsealing `ciphertext` with `CEKpri`.\n- Prohibits unauthenticated Retrieval for secrets (restricting it to public material the Attester verifies independently) and updates Sections 4.4, 4.7, 5.3, and 7.2 (\"Substitution of the response\") to match.\n\nChecked against #42 (no overlapping lines or conflicts). Verified locally with `kramdown-rfc`, `xml2rfc` (TXT and HTML render with no new warnings beyond the pre-existing `RFC9334` note on `master`), and `cddlc` on the updated CDDL.\n\ncc @nikolaichuk7",
       "createdAt": "2026-12-21T17:09:08Z",
-      "updatedAt": "2026-12-24T04:00:38Z",
+      "updatedAt": "2026-12-24T12:54:51Z",
       "baseRepository": "TheBankster/rats-tacra",
       "baseRefName": "master",
       "baseRefOid": "a20533e70282de70919582fe97fc47d193502929",
@@ -4956,6 +5000,13 @@
           "body": "Thanks for the approval. Fair point: that only crept in because `signature` is optional (`? signature`) in the CDDL, so we needed a fail-closed rule (step 4) for what an Attester may accept if `signature` is omitted. Good to merge as-is (I don't have merge permissions), and if the group agrees Retrieval is always for secrets we can make `signature` unconditional in a follow-up.",
           "createdAt": "2026-12-24T01:17:30Z",
           "updatedAt": "2026-12-24T01:17:30Z"
+        },
+        {
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "body": "I am of the opinion that features should only be added when someone asks\r\nfor them, so perhaps the correct move here is to say that TACRA\r\nonly fetches secrets and thus require signature always.\r\nHappy to consider both ways, of course.\r\nThanks for all your help! Much appreciated!\r\n\r\nOn Wed, Dec 23, 2026 at 5:17\u202fPM Swetha Srinivasan ***@***.***>\r\nwrote:\r\n\r\n> *swethas1992* left a comment (TheBankster/rats-tacra#43)\r\n> <https://github.com/TheBankster/rats-tacra/pull/43#issuecomment-8015797104>\r\n>\r\n> Thanks for the approval. Fair point: that only crept in because signature\r\n> is optional (? signature) in the CDDL, so we needed a fail-closed rule\r\n> (step 4) for what an Attester may accept if signature is omitted. Good to\r\n> merge as-is (I don't have merge permissions), and if the group agrees\r\n> Retrieval is always for secrets we can make signature unconditional in a\r\n> follow-up.\r\n>\r\n> \u2014\r\n> Reply to this email directly, view it on GitHub\r\n> <https://github.com/TheBankster/rats-tacra/pull/43?email_source=notifications_mention_comment&email_token=AKPG2YHDFCNRXANQG6YCDYL57RVEBBFGORXXA2LDOOJYFJLWMFWHKZNKGEZTKNBRGIYTMMRSUR2HS4DFVJZGK4DPONUXI33SPGBKK5TBNR2WLKRXGE3DEMBRHE2TGMNEOR4XAZNFNFZXG5LFQKSXMYLMOVS2UNJZGU3DSNJTGQ4TTJDUPFYGLLDQOVWGYX3SMVYXKZLTOSVGC5DUOJUWE5LUMVZZJAVFOZQWY5LFUR2HE5LFURXGC3LFXN2GQ4TFMFSF64DBOJ2GSY3JOBQW45C7MFRXI2LWNF2HTAVFOZQWY5LFUR2HE5LFURXGC3LFVZ3WC5DDNBPWCY3UNF3GS5DZQKSXMYLMOVS2Y4DVNRWF64TFOF2WK43UURXGC3LFVN2GQ4TFMFSF65DZOBSYFJLWMFWHKZNIGIZTENBWGY2DHJDOMFWWLKDBMN2G64S7NFSKY43VMJVGKY3UL52HS4DFVREXG43VMVBW63LNMVXHJJ3UOJUWOZ3FOKTGG4TFMF2GK&notification_id=%2FTheBankster%2Frats-tacra%2Fpull%2F43%23issuecomment-8015797104#issuecomment-8015797104>\r\n> or unsubscribe\r\n> <https://github.com/notifications/unsubscribe-auth/AKPG2YBQQ5LDHXDF2L7RI2T57RVEBBFGORXXA2LDOOJYFJLWMFWHKZNKGEZTKNBRGIYTMMRSUR2HS4DFVJZGK4DPONUXI33SPGBKK5TBNR2WLKRXGE3DEMBRHE2TGMNEOR4XAZNFNFZXG5LFQKSXMYLMOVS2UNJZGU3DSNJTGQ4TTJDUPFYGLLDQOVWGYX3SMVYXKZLTOSVGC5DUOJUWE5LUMVZZJAVFOZQWY5LFUR2HE5LFURXGC3LFXN2GQ4TFMFSF64DBOJ2GSY3JOBQW45C7MFRXI2LWNF2HTAVFOZQWY5LFUR2HE5LFURXGC3LFVZ3WC5DDNBPWCY3UNF3GS5DZQKSXMYLMOVS2Y4DVNRWF64TFOF2WK43UURXGC3LFVN2GQ4TFMFSF65DZOBSYFJLWMFWHKZNIGIZTENBWGY2DHJDOMFWWLKDBMN2G64S7NFSKO5DSNFTWOZLSUZRXEZLBORS2Y43VMJVGKY3UL52HS4DFVREXG43VMVBW63LNMVXHI>\r\n> .\r\n> You are receiving this email because you were mentioned.\r\n>\r\n> Triage notifications on the go with GitHub Mobile for iOS\r\n> <https://apps.apple.com/app/apple-store/id1477376905?ct=notification-email&mt=8&pt=524675>\r\n> or Android\r\n> <https://play.google.com/store/apps/details?id=com.github.android&referrer=utm_campaign%3Dnotification-email%26utm_medium%3Demail%26utm_source%3Dgithub>\r\n> .\r\n>\r\n>\r\n",
+          "createdAt": "2026-12-24T12:54:51Z",
+          "updatedAt": "2026-12-24T12:54:51Z"
         }
       ],
       "reviews": [
@@ -5077,6 +5128,95 @@
           "createdAt": "2026-12-23T20:17:08Z",
           "updatedAt": "2026-12-23T20:17:08Z",
           "comments": []
+        }
+      ]
+    },
+    {
+      "number": 45,
+      "id": "PR_kwDOULZBls8AAAABZ04gkQ",
+      "title": "Name the user data in the Trust Model",
+      "url": "https://github.com/TheBankster/rats-tacra/pull/45",
+      "state": "MERGED",
+      "author": "nikolaichuk7",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "The Trust Model says \"the freshness input\" in one sentence. The text calls that field of the Evidence the user data. This is the line that I said in #42 I would rename once #43 is merged.\n",
+      "createdAt": "2026-12-24T13:28:32Z",
+      "updatedAt": "2026-12-24T15:06:14Z",
+      "baseRepository": "TheBankster/rats-tacra",
+      "baseRefName": "master",
+      "baseRefOid": "2a3d645e202b9a3e62b718cfd82f50c626bee87c",
+      "headRepository": "nikolaichuk7/rats-tacra",
+      "headRefName": "serhii/trust-model-user-data",
+      "headRefOid": "8d2763ff6e31e39f7209adaa9366cb316c220524",
+      "closedAt": "2026-12-24T15:06:14Z",
+      "mergedAt": "2026-12-24T15:06:14Z",
+      "mergedBy": "TheBankster",
+      "mergeCommit": {
+        "oid": "20d5a43f750b83aaa4a447511234e401eb4be406"
+      },
+      "comments": [],
+      "reviews": []
+    },
+    {
+      "number": 46,
+      "id": "PR_kwDOULZBls8AAAABZ0-a6g",
+      "title": "Add Credential and Key Lifetime section",
+      "url": "https://github.com/TheBankster/rats-tacra/pull/46",
+      "state": "MERGED",
+      "author": "TheBankster",
+      "authorAssociation": "OWNER",
+      "assignees": [],
+      "labels": [],
+      "body": "Added section on Credential and Key Lifetime detailing the validity and revocation of credentials.\n\nThis addresses the fourth sub-issue under Issue 8. https://github.com/TheBankster/rats-tacra/issues/8?issue=TheBankster%7Crats-tacra%7C15",
+      "createdAt": "2026-12-24T13:34:24Z",
+      "updatedAt": "2026-12-24T14:49:40Z",
+      "baseRepository": "TheBankster/rats-tacra",
+      "baseRefName": "master",
+      "baseRefOid": "2a3d645e202b9a3e62b718cfd82f50c626bee87c",
+      "headRepository": "TheBankster/rats-tacra",
+      "headRefName": "TheBankster-rats-tacra-issue-8-4",
+      "headRefOid": "f2c05806c5acb3d256deec477940317618a5ad6c",
+      "closedAt": "2026-12-24T14:49:34Z",
+      "mergedAt": "2026-12-24T14:49:34Z",
+      "mergedBy": "TheBankster",
+      "mergeCommit": {
+        "oid": "720d0ab9620b1fa06983608e19981154c6a6254c"
+      },
+      "comments": [],
+      "reviews": [
+        {
+          "id": "PRR_kwDOULZBls8AAAABg0D0ag",
+          "commit": {
+            "abbreviatedOid": "d97a560"
+          },
+          "author": "nikolaichuk7",
+          "authorAssociation": "COLLABORATOR",
+          "state": "APPROVED",
+          "body": "The citations hold: Section 6.1.3 of RFC 5280 (the validity period and revocation), Section 3.3 (revocation), Section 4.1.4 of RFC 7519 (\"exp\"), and RFC 8739 (short-term certificates as an alternative to revocation, reissued \"using the same Certificate Signing Request\"). The sentence on revoking relies on \"A Credential Authority MAY include information from the Attestation Results in the credential\", which is in master. The text builds; the one new message of kramdown-rfc is the fetch of RFC 8739.\n\nFour small suggestions inline.\n",
+          "createdAt": "2026-12-24T13:51:57Z",
+          "updatedAt": "2026-12-24T13:51:57Z",
+          "comments": [
+            {
+              "originalPosition": 8,
+              "body": "The period at the end is missing.\n```suggestion\n* A certificate remains valid until expired or revoked (Section 6.1.3 of {{RFC5280}}).\n```\n",
+              "createdAt": "2026-12-24T13:51:57Z",
+              "updatedAt": "2026-12-24T13:51:57Z"
+            },
+            {
+              "originalPosition": 11,
+              "body": "The parenthesis stays open.\n```suggestion\nShort-lived certificates are an alternative to revocation ({{?RFC8739}}), and the CA can reissue them automatically from the same CSR.\n```\n",
+              "createdAt": "2026-12-24T13:51:57Z",
+              "updatedAt": "2026-12-24T13:51:57Z"
+            },
+            {
+              "originalPosition": 14,
+              "body": "\"already\" is there twice.\n```suggestion\nAs noted above, credentials already issued based on such Evidence stay valid until they expire or are revoked (Section 3.3 of {{RFC5280}}).\n```\n",
+              "createdAt": "2026-12-24T13:51:57Z",
+              "updatedAt": "2026-12-24T13:51:57Z"
+            }
+          ]
         }
       ]
     }
