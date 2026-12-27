@@ -618,18 +618,18 @@ More generally, any back-end Trusted Service (a Secret Vault, a Credential Autho
 
 ~~~~ ascii-art
 Option 1 (co-located adapter):
-+------------------------------+       +----------------+
-| +------------+  +---------+  |       |                |
-| | CAS Server |->| TS Head |--------->|   TS Backend   |
-| +------------+  +---------+  |       |                |
-+------------------------------+       +----------------+
++------------------------------+       +--------------+
+| +------------+   +---------+ |       |              |
+| | CAS Server |-->| TS Head |-------->|  TS Backend  |
+| +------------+   +---------+ |       |              |
++------------------------------+       +--------------+
 
 Option 2 (separate boundaries; preferred per Goal 10):
-+--------------+       +--------------------------------+
-|              |       | +---------+    +-------------+ |
-|  CAS Server  |-------->| TS Head |--->|  TS Backend | |
-|              |       | +---------+    +-------------+ |
-+--------------+       +--------------------------------+
++--------------+       +------------------------------+
+|              |       | +---------+   +------------+ |
+|  CAS Server  |-------->| TS Head |-->| TS Backend | |
+|              |       | +---------+   +------------+ |
++--------------+       +------------------------------+
 
 TS = Trusted Service (Secret Vault, Credential Authority, or
 Verifier). Outer boxes denote security boundaries; inner boxes
