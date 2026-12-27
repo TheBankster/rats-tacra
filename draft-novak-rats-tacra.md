@@ -612,32 +612,33 @@ Because the Attester is not assumed to have network access (Goal 8) and does not
 In the logical Conveyance Relay role, the CAS Client and CAS Server do not assume the RATS Attester, Verifier, or Relying Party roles and MUST NOT appraise Evidence or Attestation Results; because Evidence and Attestation Results are signed by the Attester and Verifier respectively, the CAS cannot undetectably modify or fabricate them, and it MUST forward the outer CMW unmodified.
 In the Background Check model, the Conveyance Relay carries Evidence only; in the Passport model, the CAS Server also carries Attestation Results from the Verifier to the RATS Relying Party.
 
-As Section 6 of {{RFC9334}} permits, a concrete deployment MAY aggregate the logical Conveyance Relay role with one or more back-end roles (Credential Authority, Verifier, Secret Vault, or any combination of them) inside a single deployed entity when operational or integration constraints require it.
-More generally, any back-end service that is difficult to modify can be split into a TACRA-aware adapter ("Head") and an unmodified core ("Backend"), with the Head placed either inside the back-end's security boundary or co-located with the CAS Server; the same pattern applies to a Secret Vault or HSM (HSM Head / HSM Backend), a Credential Authority (CA Head / CA Backend), and a Verifier (Verifier Head / Verifier Backend), in any combination.
-{{fig-cas-colocation}} illustrates this boundary choice for an HSM-backed Secret Vault:
+As Section 6 of {{RFC9334}} permits, a concrete deployment MAY aggregate the logical Conveyance Relay role with one or more back-end Trusted Service roles (Secret Vault, Credential Authority, Verifier, or any combination of them) inside a single deployed entity when operational or integration constraints require it.
+More generally, any back-end Trusted Service (a Secret Vault, a Credential Authority, or a Verifier) that is difficult to modify can be split into a TACRA-aware adapter ("Head") and an unmodified core ("Backend"), with the Head placed either inside the Trusted Service's security boundary or co-located with the CAS Server, in any combination.
+{{fig-cas-colocation}} illustrates these two security-boundary options:
 
 ~~~~ ascii-art
-Option 1 (co-located sealing; relaxes Goal 10):
-+-------------------------------+       +---------------+
-| +------------+  +----------+  |       |               |
-| | CAS Server |->| HSM Head |--------->|  HSM Backend  |
-| +------------+  +----------+  |       |               |
-+-------------------------------+       +---------------+
+Option 1 (co-located adapter):
++------------------------------+       +----------------+
+| +------------+  +---------+  |       |                |
+| | CAS Server |->| TS Head |--------->|   TS Backend   |
+| +------------+  +---------+  |       |                |
++------------------------------+       +----------------+
 
 Option 2 (separate boundaries; preferred per Goal 10):
 +--------------+       +--------------------------------+
-|              |       | +----------+   +-------------+ |
-|  CAS Server  |-------->| HSM Head |-->| HSM Backend | |
-|              |       | +----------+   +-------------+ |
+|              |       | +---------+    +-------------+ |
+|  CAS Server  |-------->| TS Head |--->|  TS Backend | |
+|              |       | +---------+    +-------------+ |
 +--------------+       +--------------------------------+
 
-Outer boxes denote security boundaries; inner boxes denote
-functional components within the same boundary.
+TS = Trusted Service (Secret Vault, Credential Authority, or
+Verifier). Outer boxes denote security boundaries; inner boxes
+denote functional components within the same boundary.
 ~~~~
 {: #fig-cas-colocation title="Security boundaries for CAS Server role co-location"}
 
-Whenever a deployed entity aggregates a back-end role or Head with the CAS Server, that combined entity inherits the trust requirements and data visibility of every role it hosts: in the HSM example above, Option 1 exposes plaintext retrieved secrets to the combined CAS Server and HSM Head before sealing to CEKpub (relaxing Design Goal 10) and therefore requires trusting that combined entity as a Secret Vault rather than as an untrusted conduit, whereas Option 2 keeps the CAS Server strictly outside the Secret Vault's security boundary and is preferred (Goal 10).
-The same trust-boundary consequence holds whenever the CAS Server is co-located with a CA Head/Backend, a Verifier Head/Backend, or any combination of those roles.
+Whenever a deployed entity aggregates a Trusted Service role or Head with the CAS Server, that combined entity inherits the trust requirements and data visibility of every role it hosts: for a Secret Vault, Option 1 exposes plaintext retrieved secrets to the combined CAS Server and Secret Vault Head before sealing to CEKpub (relaxing Design Goal 10) and therefore requires trusting that combined entity as a Secret Vault rather than as an untrusted conduit, whereas Option 2 keeps the CAS Server strictly outside the Secret Vault's security boundary and is preferred (Goal 10).
+The same trust-boundary consequence holds whenever the CAS Server is co-located with a Credential Authority, a Verifier, or any combination of those Trusted Services.
 
 To keep attestation payloads portable across Credential Acquisition Mechanisms (Goals 4 and 5) so that workloads and back-end services can switch between or combine mechanisms (such as EST, SPIFFE/SPIRE, and ACMEv2) without per-protocol Evidence framing, Evidence conveyed between the Attester, the CAS, and the Verifier (or RATS Relying Party), as well as Attestation Results relayed by the CAS Server in the Passport model, MUST be encapsulated in a RATS Conceptual Message Wrapper ({{RFC9999}}).
 A CMW record (Section 3.1 of {{RFC9999}}, carrying the media type or CoAP content format of {{RFC7252}}, the conceptual message bytes, and an optional conceptual message indicator) carries a single Evidence or Attestation Results object; a CMW collection (Section 3.3 of {{RFC9999}}) MAY be used when a composite or layered Attester ({{binding}}, such as a hardware quote paired with a nested vTPM quote) produces multiple pieces of Evidence.
@@ -929,7 +930,7 @@ What the CAS cannot read in any logical Conveyance Relay deployment is CSKpri, C
 The CAS Client SHOULD be outside the Attester's trust boundary.
 Outside it, the CAS Client is not attested as part of the Attester, and this architecture relies on it for nothing beyond carrying messages.
 Inside it, as when the CAS Client runs in the same Confidential VM, it shares the Attester's environment and can inspect the secrets the Attester generates and the secrets the CAS Server returns.
-Design Goal 10 recommends keeping secret sealing inside the Secret Vault's security boundary (Option 2 of {{conveyance}}) so the CAS Server never sees plaintext secrets; deployments that co-locate a sealing front-end with the CAS Server to front an unmodified HSM or vault backend (Option 1 of {{conveyance}}) expand the trusted boundary to include that combined entity, which is no longer an untrusted conduit.
+Design Goal 10 recommends keeping secret sealing inside the Secret Vault's security boundary (Option 2 of {{conveyance}}) so the CAS Server never sees plaintext secrets; deployments that co-locate a sealing front-end with the CAS Server to front an unmodified Secret Vault backend (Option 1 of {{conveyance}}) expand the trusted boundary to include that combined entity, which is no longer an untrusted conduit.
 
 A compromised platform attestation key breaks every guarantee above.
 The Verifier's defences are the vendor's root, which the platform attestation key must chain to, and the TCB level the Evidence reports, which the Verifier's policy can require to be current.
