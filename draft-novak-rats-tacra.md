@@ -58,10 +58,12 @@ normative:
   RFC9180: HPKE
   RFC9334: RATS
   RFC9741:
+  RFC9999: CMW
 
 informative:
   RFC5198: NET-UNICODE
   RFC7030: EST
+  RFC7252: CoAP
   RFC7519: JWT
   RFC8555: ACMEv2
   RFC9266:
@@ -602,6 +604,53 @@ Those 65 octets are the recipient public key that HPKE deserializes (Section 7.1
 For the KEMs of {{HPKE-PQ}}, which have no SubjectPublicKeyInfo form, it is the encapsulation key itself.
 The Attesting Environment MUST generate a brand new CEK for each Retrieve-Credential request.
 
+## Conveyance of RATS Conceptual Messages {#conveyance}
+
+Section 12.2 of {{RFC9334}} states that a relaying entity that is neither the Attester nor the intended Verifier should not expect to have access to Evidence.
+TACRA deliberately augments that model by defining the CAS Client and CAS Server, at the logical architecture level, as a Conveyance Relay.
+Because the Attester is not assumed to have network access (Goal 8) and does not know which Verifier or RATS Relying Party serves a Target (Goal 7), RATS Conceptual Messages travel through the CAS over hop-by-hop secure channels: local CAAPI between the Attester and the CAS Client, and authenticated, encrypted transport between the CAS Client, CAS Server, Verifier, and RATS Relying Party.
+In the logical Conveyance Relay role, the CAS Client and CAS Server do not assume the RATS Attester, Verifier, or Relying Party roles and MUST NOT appraise Evidence or Attestation Results; because Evidence and Attestation Results are signed by the Attester and Verifier respectively, the CAS cannot undetectably modify or fabricate them, and it MUST forward the outer CMW unmodified.
+In the Background Check model, the Conveyance Relay carries Evidence only; in the Passport model, the CAS Server also carries Attestation Results from the Verifier to the RATS Relying Party.
+
+As Section 6 of {{RFC9334}} permits, a concrete deployment MAY aggregate the logical Conveyance Relay role with one or more back-end Trusted Service roles (Secret Vault, Credential Authority, Verifier, or any combination of them) inside a single deployed entity when operational or integration constraints require it.
+More generally, any back-end Trusted Service (a Secret Vault, a Credential Authority, or a Verifier) that is difficult to modify can be split into a TACRA-aware adapter ("Head") and an unmodified core ("Backend"), with the Head placed either inside the Trusted Service's security boundary or co-located with the CAS Server, in any combination.
+{{fig-cas-colocation}} illustrates these two security-boundary options:
+
+~~~~ ascii-art
+Option 1 (co-located adapter):
++------------------------------+       +----------------+
+| +------------+  +---------+  |       |                |
+| | CAS Server |->| TS Head |--------->|   TS Backend   |
+| +------------+  +---------+  |       |                |
++------------------------------+       +----------------+
+
+Option 2 (separate boundaries; preferred per Goal 10):
++--------------+       +--------------------------------+
+|              |       | +---------+    +-------------+ |
+|  CAS Server  |-------->| TS Head |--->|  TS Backend | |
+|              |       | +---------+    +-------------+ |
++--------------+       +--------------------------------+
+
+TS = Trusted Service (Secret Vault, Credential Authority, or
+Verifier). Outer boxes denote security boundaries; inner boxes
+denote functional components within the same boundary.
+~~~~
+{: #fig-cas-colocation title="Security boundaries for CAS Server role co-location"}
+
+Whenever a deployed entity aggregates a Trusted Service role or Head with the CAS Server, that combined entity inherits the trust requirements and data visibility of every role it hosts: for a Secret Vault, Option 1 exposes plaintext retrieved secrets to the combined CAS Server and Secret Vault Head before sealing to CEKpub (relaxing Design Goal 10) and therefore requires trusting that combined entity as a Secret Vault rather than as an untrusted conduit, whereas Option 2 keeps the CAS Server strictly outside the Secret Vault's security boundary and is preferred (Goal 10).
+The same trust-boundary consequence holds whenever the CAS Server is co-located with a Credential Authority, a Verifier, or any combination of those Trusted Services.
+
+To keep attestation payloads portable across Credential Acquisition Mechanisms (Goals 4 and 5) so that workloads and back-end services can switch between or combine mechanisms (such as EST, SPIFFE/SPIRE, and ACMEv2) without per-protocol Evidence framing, Evidence conveyed between the Attester, the CAS, and the Verifier (or RATS Relying Party), as well as Attestation Results relayed by the CAS Server in the Passport model, MUST be encapsulated in a RATS Conceptual Message Wrapper ({{RFC9999}}).
+A CMW record (Section 3.1 of {{RFC9999}}, carrying the media type or CoAP content format of {{RFC7252}}, the conceptual message bytes, and an optional conceptual message indicator) carries a single Evidence or Attestation Results object; a CMW collection (Section 3.3 of {{RFC9999}}) MAY be used when a composite or layered Attester ({{binding}}, such as a hardware quote paired with a nested vTPM quote) produces multiple pieces of Evidence.
+Protocol profiles MUST specify the CMW serialization (`application/cmw+json` or `application/cmw+cbor`, Section 3 of {{RFC9999}}) and how the CMW is carried in the profile's messages.
+The CAS Client and CAS Server MUST treat the payload inside a CMW as opaque and forward the CMW unmodified; they MAY inspect outer wrapper metadata (such as media type or size) only to enforce profile policy or size limits.
+
+In baseline TACRA conveyance, the Evidence inside a CMW is signed rather than encrypted, so the Conveyance Relay can inspect it in transit ({{untrusted-cas}}).
+Deployments that cannot permit the CAS to read Evidence (and therefore require the confidentiality property of Section 12.2 of {{RFC9334}}) MAY use a profile that wraps Evidence encrypted end to end to the Verifier's public key (for example, as an encrypted media type carried inside a CMW), keeping CMW conveyance and CAS routing unchanged.
+Credential Acquisition Mechanisms are not required to interpret encrypted Evidence; a mechanism that carries CMWs supports it as long as its policy permits the encrypted media type.
+Whether the Attester (through CAI) encrypts Evidence for a given Target, and under which Verifier public key, MUST be determined by attested configuration rather than an unattested CAS discovery response, so an untrusted CAS cannot downgrade encrypted Evidence to plaintext.
+End-to-end Evidence encryption avoids shared symmetric keys across Attesters, but it requires provisioning and rotating an attested Verifier public encryption key or trust anchor at the Attester, which reduces Verifier transparency (Goal 7) and introduces the same attested-configuration requirement as Secret Vault verification material ({{container}}).
+
 ## Summary of RATS Roles
 
 | TACRA Component | RATS Role | Remarks |
@@ -610,8 +659,8 @@ The Attesting Environment MUST generate a brand new CEK for each Retrieve-Creden
 | CAI | Part of Attester | Library or Sidecar assisting Attester in obtaining credentials |
 | Platform Plug-in | Part of Attester | Invoked by CAI to perform platform-specific Remote Attestation and key generation operations |
 | CAAPI Client | Part of Attester | Invoked by CAI to communicate with CAS Client |
-| CAS Client | None: Conduit only | CAS Client extended by Remote Attestation Plug-in; SHOULD be outside the Attester's trust boundary and, wherever it runs, is trusted for nothing beyond carrying messages ({{untrusted-cas}}) |
-| CAS Server | None: Conduit only | CAS Server extended by Remote Attestation Plug-in; forwards Freshness Handles, Evidence, and Attestation Results; does not appraise |
+| CAS Client | Conveyance Relay (augments {{RFC9334}}) | CAS Client extended by Remote Attestation Plug-in; carries {{RFC9999}} CMWs without appraising; SHOULD be outside the Attester's trust boundary and, wherever it runs, is trusted for nothing beyond carrying messages ({{conveyance}}, {{untrusted-cas}}) |
+| CAS Server | Conveyance Relay (augments {{RFC9334}}) | CAS Server extended by Remote Attestation Plug-in; logically forwards Freshness Handles and {{RFC9999}} CMWs carrying Evidence (and, in Passport mode, Attestation Results) without appraising; in deployment, MAY be co-located with a CA, Verifier, or Secret Vault sealing front-end per Section 6 of {{RFC9334}} ({{conveyance}}) |
 | Secret Vault | RATS Relying Party | Invoked in the Retrieval variant of this architecture; seals what it releases to CEKpub and signs the container, opaquely to CAS Client and CAS Server ({{container}}) |
 | Credential Authority | RATS Relying Party | Invoked in the Enrollment variant of this architecture |
 | Verifier | Verifier | No changes in RATS Verifier role or implementation |
@@ -870,17 +919,18 @@ This is mitigated by the CAS Client authenticating to the CAS Server, and the CA
 Whichever of them originates Freshness Handles can then bound what it originates per client ({{cas-client-auth}}).
 
 What the CAS reads.
-Evidence is signed, not encrypted, and the CAS Client and the CAS Server read it in transit.
-In the Passport model, the CAS Server can also inspect the Attestation Results.
+In the baseline conveyance mode ({{conveyance}}), Evidence inside a {{RFC9999}} CMW is signed rather than encrypted, so the CAS Client and the CAS Server can read it in transit.
+In the Passport model, the CAS Server can also inspect the Attestation Results it relays to the RATS Relying Party; in the Background Check model, Attestation Results travel directly between the Verifier and the RATS Relying Party and are not exposed to the CAS.
 Evidence identifies the platform, its firmware level and the launched software, and may identify the device (Section 7.2 and Section 11 of {{RFC9334}}).
-The RATS architecture expects any entity that relays Evidence, other than the Attester or the intended Verifier, to not have access to it (Section 12.2 of {{RFC9334}}).
-This architecture accepts that the CAS reads Evidence and Attestation Results.
-What the CAS cannot read is CSKpri, CEKpri and the secret the Secret Vault seals to CEKpub.
+As {{conveyance}} explains, this is a deliberate augmentation of Section 12.2 of {{RFC9334}} driven by Design Goals 7 and 8; deployments that cannot allow the CAS to read Evidence can use a profile that wraps Verifier-encrypted Evidence inside CMW, at the cost of provisioning and rotating an attested Verifier public encryption key or trust anchor at the Attester.
+Because an Attester can use multiple Credential Acquisition Mechanisms in parallel for different Targets (Goal 5) and produces essentially the same platform Evidence in each exchange, encrypting Evidence on only one mechanism (for example, Enrollment) while another mechanism on the same Attester (for example, Retrieval) sends plaintext Evidence still exposes that Evidence to the CAS Client (and to any shared CAS Server).
+Deployments relying on end-to-end Evidence encryption to keep Evidence from the CAS therefore need to enforce it consistently across all Credential Acquisition Mechanisms used by that Attester.
+What the CAS cannot read in any logical Conveyance Relay deployment is CSKpri, CEKpri, and the secret the Secret Vault seals to CEKpub.
 
 The CAS Client SHOULD be outside the Attester's trust boundary.
 Outside it, the CAS Client is not attested as part of the Attester, and this architecture relies on it for nothing beyond carrying messages.
 Inside it, as when the CAS Client runs in the same Confidential VM, it shares the Attester's environment and can inspect the secrets the Attester generates and the secrets the CAS Server returns.
-While it is possible for the Secret Vault to release the secrets to the CAS Server in plaintext and have the CAS Server seal them using CEKpub, this architecture does not allow it, as doing so would violate Design Goal 10.
+Design Goal 10 recommends keeping secret sealing inside the Secret Vault's security boundary (Option 2 of {{conveyance}}) so the CAS Server never sees plaintext secrets; deployments that co-locate a sealing front-end with the CAS Server to front an unmodified Secret Vault backend (Option 1 of {{conveyance}}) expand the trusted boundary to include that combined entity, which is no longer an untrusted conduit.
 
 A compromised platform attestation key breaks every guarantee above.
 The Verifier's defences are the vendor's root, which the platform attestation key must chain to, and the TCB level the Evidence reports, which the Verifier's policy can require to be current.
