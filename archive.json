@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-27T03:47:57.116308+00:00",
+  "timestamp": "2026-12-29T05:31:47.222694+00:00",
   "repo": "TheBankster/rats-tacra",
   "labels": [
     {
@@ -743,15 +743,15 @@
       "id": "I_kwDOULZBls8AAAABbeCAeg",
       "title": "Post-IETF 127: Untrusted CAS vs RFC 9334 \u00a712.2",
       "url": "https://github.com/TheBankster/rats-tacra/issues/32",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "TheBankster",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "RFC 9334 \u00a712.2: a relaying entity that is neither Attester nor intended Verifier \u201cshould not expect to have access to the Evidence.\u201d\n\nTACRA makes the CAS exactly that relay, in the clear, and says \u201cThis architecture accepts that the CAS reads Evidence and Attestation Results.\u201d Passport mode also gives the CAS the AR.\n\nThat is a deliberate architecture change, not a footnote. RATS will treat it as an augmentation of 9334 that needs its own role (Conveyance / CMW relay) and a Privacy Considerations section, not an \u201caccepted\u201d exception.\n\nRelated gap: **RFC 9999 (CMW)** is the RATS way to wrap Evidence/AR for conveyance. This draft never mentions it. ACME-RATS already requires CMW.",
       "createdAt": "2026-10-31T18:36:49Z",
-      "updatedAt": "2026-12-24T12:59:44Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-27T16:13:07Z",
+      "closedAt": "2026-12-27T16:13:07Z",
       "comments": [
         {
           "author": "swethas1992",
@@ -5217,6 +5217,346 @@
               "updatedAt": "2026-12-24T13:51:57Z"
             }
           ]
+        }
+      ]
+    },
+    {
+      "number": 47,
+      "id": "PR_kwDOULZBls8AAAABajFQDg",
+      "title": "Define CAS Conveyance Relay role and require RFC 9999 CMW (#32)",
+      "url": "https://github.com/TheBankster/rats-tacra/pull/47",
+      "state": "MERGED",
+      "author": "swethas1992",
+      "authorAssociation": "CONTRIBUTOR",
+      "assignees": [],
+      "labels": [],
+      "body": "Closes #32.\n\nFormalizes the CAS's role as an explicit augmentation of RFC 9334 Section 12.2 and specifies RFC 9999 (RATS Conceptual Message Wrapper, CMW) as the mandatory conveyance wrapper across CAS protocols:\n\n- **Normative reference (`RFC9999`):** Adds RFC 9999 (RATS CMW) to normative references.\n- **New Section `Conveyance of RATS Conceptual Messages` (`{#conveyance}`):**\n  - Defines the CAS Client and CAS Server as a **Conveyance Relay** augmenting RFC 9334 Section 12.2 (driven by Design Goals 7 and 8), clarifying that they do not assume Attester, Verifier, or Relying Party roles, MUST NOT appraise Evidence or Attestation Results, cannot undetectably modify or fabricate signed Evidence/AR, and MUST forward the outer CMW unmodified.\n  - Requires (`MUST`) Evidence and (in Passport mode) relayed Attestation Results to be encapsulated in an RFC 9999 CMW (Section 3.1 record or Section 3.3 collection for composite/layered Attesters), with protocol profiles specifying `application/cmw+json` or `application/cmw+cbor` and CAS relays treating the wrapped payload as opaque.\n  - Notes the optional privacy-hardened escape hatch: wrapping Evidence encrypted end to end to the Verifier's public key inside a CMW for deployments that cannot permit CAS inspection of Evidence, noting the Goal 7 transparency tradeoff and the operational cost of provisioning and rotating an attested Verifier public encryption key or trust anchor.\n- **Summary of RATS Roles (`#tab-rats-roles`):** Updates `CAS Client` and `CAS Server` from `None: Conduit only` to `Conveyance Relay (augments {{RFC9334}})`.\n- **Section 7.2 (`What the CAS reads`):** Replaces the brief \"accepts that the CAS reads\" note with a cross-reference to `{{conveyance}}` distinguishing Background Check vs. Passport exposure.\n\nBuilt with `kramdown-rfc`, `xml2rfc`, and `cddlc` with no new warnings compared to `master`.\n\nOnce this merges, I will open the separate PR for #37 (Privacy Considerations) and file follow-up tracking issues for CMW adoption in `lamps-tacra-est` and `TWI-Unified-Model/tacra`.\n\ncc @TheBankster @nikolaichuk7",
+      "createdAt": "2026-12-27T08:04:09Z",
+      "updatedAt": "2026-12-27T16:13:06Z",
+      "baseRepository": "TheBankster/rats-tacra",
+      "baseRefName": "master",
+      "baseRefOid": "20d5a43f750b83aaa4a447511234e401eb4be406",
+      "headRepository": "swethas1992/rats-tacra",
+      "headRefName": "fix/conveyance-relay-cmw",
+      "headRefOid": "7989453707cc7a56855228119e36491a5f8bc3c0",
+      "closedAt": "2026-12-27T16:13:06Z",
+      "mergedAt": "2026-12-27T16:13:06Z",
+      "mergedBy": "TheBankster",
+      "mergeCommit": {
+        "oid": "319a3bd282302666d79ffce327020bcf6aa378ab"
+      },
+      "comments": [],
+      "reviews": [
+        {
+          "id": "PRR_kwDOULZBls8AAAABhLUV6A",
+          "commit": {
+            "abbreviatedOid": "634b303"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-27T13:04:30Z",
+          "updatedAt": "2026-12-27T13:04:30Z",
+          "comments": [
+            {
+              "originalPosition": 15,
+              "body": "So we have to be super careful here. The concept of CAS is supposed to encapsulate all mechanisms for acquiring credentials -- both those under the auspices of IETF and those outside of it. In the latter world, there are instances where CAS Server is not a simple relay. For instance, in HushMesh, the CAS Server also includes a Verifier, and in SPIRE, the CAS Server is also a Credential Authority.\nAlso, for practical reasons (HSMs are hard to change), in many instances the CAS Server will fetch the credentials being retrieved by the Attester in plain text, and will therefore be able to see these credentials before encrypting them to the CEK.\nWe should be careful to state that at the pure architectural level, the CAS Server is exactly what you say -- a relay, but practically, all combinations are possible due to real-world realities. This does not fundamentally alter what this change is supposed to communicate in principle, but we should explicitly allow the more forgiving reading of the text.\nWe can discuss how best to say this. For instance, we can say that there are three components: the CAS Server, the HSM Head (the part that fetches plaintext creds from HSM Backend), and the HSM Backend as an unchanging entity, and in some cases the HSM Head is part of HSM Backend, but in others -- it is part of the the CAS Server, meaning that technically CAS Server can see the credential plaintext on Retrieve. Very similar wording can cover Verifier, as well as CA. Or maybe you have other ideas?\n\nWe could illustrate my idea above with a diagram (excuse ASCII):\n\nOption 1: [ (CAS Server) (HSM Head) ] --> [ HSM Backend ]\nOption 2: [ CAS Server ]  --> [ (HSM Head) (HSM Backend) ]\nwhere [ ] denotes a security boundary and ( ) denotes simple functional separation",
+              "createdAt": "2026-12-27T13:04:30Z",
+              "updatedAt": "2026-12-27T13:31:00Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhLW8VQ",
+          "commit": {
+            "abbreviatedOid": "634b303"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-27T13:13:29Z",
+          "updatedAt": "2026-12-27T13:13:29Z",
+          "comments": [
+            {
+              "originalPosition": 21,
+              "body": "For CoAP add reference to RFC7252",
+              "createdAt": "2026-12-27T13:13:29Z",
+              "updatedAt": "2026-12-27T13:13:29Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhLacuQ",
+          "commit": {
+            "abbreviatedOid": "634b303"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-27T13:25:22Z",
+          "updatedAt": "2026-12-27T13:25:22Z",
+          "comments": [
+            {
+              "originalPosition": 26,
+              "body": "I agree that they MAY use that. The question is: are the CAMs required to honor it. In which case, there has to be either a discovery or a configuration mechanism in place, to let the Attester (CAI) know what messages to compose, and for which Targets. This brings an interesting question: the Evidence is pretty much the same each time, and we have a goal of supporting several CAMs in parallel, so that retrieval could use one CAM and enrollment -- another, for instance.\nThen encrypting just the enrollment messages for the CAM that requires it, while leaving the retrieval CAM unencrypted would expose the CAS Client to plaintext Evidence either way. That would have be noted, perhaps in Security Considerations?",
+              "createdAt": "2026-12-27T13:25:22Z",
+              "updatedAt": "2026-12-27T13:25:22Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhLcxUg",
+          "commit": {
+            "abbreviatedOid": "634b303"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "CHANGES_REQUESTED",
+          "body": "Excellent work, but two important issues have to be addressed first. Happy to discuss.",
+          "createdAt": "2026-12-27T13:33:09Z",
+          "updatedAt": "2026-12-27T13:33:09Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhL9p7g",
+          "commit": {
+            "abbreviatedOid": "34ba63b"
+          },
+          "author": "swethas1992",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-27T15:21:18Z",
+          "updatedAt": "2026-12-27T15:21:18Z",
+          "comments": [
+            {
+              "originalPosition": 15,
+              "body": "Done in `34ba63b`: separated the logical Conveyance Relay role from deployed entity co-location per Section 6 of RFC 9334 (covering SPIRE Server, HushMesh, and Option 1 vs. Option 2 HSM Head boundaries in a new ASCII figure matching the doc's style), updated the CAS Server row in `#tab-rats-roles`, and softened the Section 7.2 line on sealing at the CAS Server so it aligns with Goal 10 (`Should`) and Option 1's expanded trust boundary.",
+              "createdAt": "2026-12-27T15:21:18Z",
+              "updatedAt": "2026-12-27T15:21:18Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhL9yfQ",
+          "commit": {
+            "abbreviatedOid": "34ba63b"
+          },
+          "author": "swethas1992",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-27T15:21:44Z",
+          "updatedAt": "2026-12-27T15:21:44Z",
+          "comments": [
+            {
+              "originalPosition": 21,
+              "body": "Done: added `RFC7252` to informative references and cited it next to CoAP content format.",
+              "createdAt": "2026-12-27T15:21:44Z",
+              "updatedAt": "2026-12-27T15:21:44Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhL-nmw",
+          "commit": {
+            "abbreviatedOid": "34ba63b"
+          },
+          "author": "swethas1992",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-27T15:24:25Z",
+          "updatedAt": "2026-12-27T15:24:25Z",
+          "comments": [
+            {
+              "originalPosition": 26,
+              "body": "Done: clarified in `{#conveyance}` that CAMs do not need to parse encrypted Evidence (only forward opaque CMWs and allow the encrypted media type) and that per-Target encryption policy + Verifier public key must come from attested configuration rather than unattested CAS discovery. Added the Goal 5 mixed-CAM caveat in Section 7.2 noting that encrypting only one mechanism (e.g., Enrollment) while a parallel mechanism (e.g., Retrieval) sends plaintext Evidence still exposes it to the CAS Client, so end-to-end encryption needs to be enforced consistently across all mechanisms used by that Attester.\n\nLMK in case there's any mismatch from what you were expecting.",
+              "createdAt": "2026-12-27T15:24:25Z",
+              "updatedAt": "2026-12-27T15:24:25Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhL_xxg",
+          "commit": {
+            "abbreviatedOid": "34ba63b"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-27T15:28:17Z",
+          "updatedAt": "2026-12-27T15:28:17Z",
+          "comments": [
+            {
+              "originalPosition": 34,
+              "body": "Put HSM and Backend on the same line. That way the diagrams should align nicely.",
+              "createdAt": "2026-12-27T15:28:17Z",
+              "updatedAt": "2026-12-27T15:28:17Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhMCHjw",
+          "commit": {
+            "abbreviatedOid": "34ba63b"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-27T15:35:53Z",
+          "updatedAt": "2026-12-27T15:35:53Z",
+          "comments": [
+            {
+              "originalPosition": 26,
+              "body": "I am not sure about IETF rules, but both SPIRE nor HushMesh are used here without a reference to any external document/standard/specification. One way of going about this is to name these technologies at all, and simply say, \"in some cases, XXX, in some cases, YYY\"...?",
+              "createdAt": "2026-12-27T15:35:53Z",
+              "updatedAt": "2026-12-27T15:35:53Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhMCf8A",
+          "commit": {
+            "abbreviatedOid": "34ba63b"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-27T15:37:07Z",
+          "updatedAt": "2026-12-27T15:37:07Z",
+          "comments": [
+            {
+              "originalPosition": 42,
+              "body": "Make sure both diagrams are the same height. I know I'm being pedantic :)",
+              "createdAt": "2026-12-27T15:37:07Z",
+              "updatedAt": "2026-12-27T15:47:48Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhME0TA",
+          "commit": {
+            "abbreviatedOid": "576695b"
+          },
+          "author": "swethas1992",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-27T15:44:43Z",
+          "updatedAt": "2026-12-27T15:44:43Z",
+          "comments": [
+            {
+              "originalPosition": 26,
+              "body": "Done, let me know if this further needs modification ",
+              "createdAt": "2026-12-27T15:44:43Z",
+              "updatedAt": "2026-12-27T15:44:43Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhMGQYw",
+          "commit": {
+            "abbreviatedOid": "576695b"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-27T15:49:28Z",
+          "updatedAt": "2026-12-27T15:49:28Z",
+          "comments": [
+            {
+              "originalPosition": 26,
+              "body": "What is illustrated below re: HSM is really an instance of a pattern. You can do the same with Verifier (Verifier Head/Verifier Backend) and CA -- sliced exactly the same way. So perhaps make it a bit clearer than all combinations are possible here?",
+              "createdAt": "2026-12-27T15:49:28Z",
+              "updatedAt": "2026-12-27T15:49:28Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhMGnUA",
+          "commit": {
+            "abbreviatedOid": "576695b"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "CHANGES_REQUESTED",
+          "body": "One last issue remaining, and then this is done.",
+          "createdAt": "2026-12-27T15:50:39Z",
+          "updatedAt": "2026-12-27T15:50:39Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhMJZ6w",
+          "commit": {
+            "abbreviatedOid": "813f975"
+          },
+          "author": "swethas1992",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-27T15:59:52Z",
+          "updatedAt": "2026-12-27T15:59:52Z",
+          "comments": [
+            {
+              "originalPosition": 26,
+              "body": "Done, let me know if this version works",
+              "createdAt": "2026-12-27T15:59:52Z",
+              "updatedAt": "2026-12-27T15:59:52Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhMIf6A",
+          "commit": {
+            "abbreviatedOid": "813f975"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "CHANGES_REQUESTED",
+          "body": "Almost there :)",
+          "createdAt": "2026-12-27T15:56:49Z",
+          "updatedAt": "2026-12-27T16:04:13Z",
+          "comments": [
+            {
+              "originalPosition": 26,
+              "body": "Maybe replace \"HSM\" with \"Trusted Service\" in the diagrams and make it clear in the text that Trusted Service can mean Verifier, HSM or CA?",
+              "createdAt": "2026-12-27T15:56:49Z",
+              "updatedAt": "2026-12-27T16:04:13Z"
+            },
+            {
+              "originalPosition": 7,
+              "body": "Ah sorry. HSM is a departure from the rest of this document. Use Secret Vault instead please.",
+              "createdAt": "2026-12-27T16:01:57Z",
+              "updatedAt": "2026-12-27T16:04:13Z"
+            },
+            {
+              "originalPosition": 8,
+              "body": "I'd replace HSM from that diagram and replace it with \"Trusted Service\"? Or if you want use Secret Vault and say \"this is an illustration for Secret Vault\". Either will work. The former is more general, the latter perhaps more relatable?",
+              "createdAt": "2026-12-27T16:03:07Z",
+              "updatedAt": "2026-12-27T16:04:13Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOULZBls8AAAABhMNR-A",
+          "commit": {
+            "abbreviatedOid": "7989453"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-12-27T16:12:45Z",
+          "updatedAt": "2026-12-27T16:12:45Z",
+          "comments": []
         }
       ]
     }
