@@ -5,12 +5,12 @@
 Remote ATtestation ProcedureS                                   M. Novak
 Internet-Draft                                   J.P. Morgan Chase & Co.
 Intended status: Informational                             M. Richardson
-Expires: 30 June 2027                           Sandelman Software Works
+Expires: 2 July 2027                            Sandelman Software Works
                                                              H. Birkholz
                                                           Fraunhofer SIT
                                                           S. Nikolaichuk
                                                    The Capital Index LLC
-                                                        27 December 2026
+                                                        29 December 2026
 
 
      Trustworthy Acquisition of Credentials via Remote Attestation
@@ -75,7 +75,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 30 June 2027.
+   This Internet-Draft will expire on 2 July 2027.
 
 Copyright Notice
 
@@ -123,10 +123,15 @@ Table of Contents
      7.4.  Credential Scope
      7.5.  CAS Client Authentication to CAS Server
      7.6.  Credential and Key Lifetime
-   8.  IANA Considerations
-   9.  References
-     9.1.  Normative References
-     9.2.  Informative References
+   8.  Privacy Considerations
+     8.1.  Data Visibility by Role
+     8.2.  Exposure to the Conveyance Relay
+     8.3.  Cross-Exchange Correlation and Identification
+     8.4.  Downstream Exposure in Issued Credentials and Logs
+   9.  IANA Considerations
+   10. References
+     10.1.  Normative References
+     10.2.  Informative References
    Acknowledgments
    Authors' Addresses
 
@@ -1828,6 +1833,8 @@ Table of Contents
    across all Credential Acquisition Mechanisms used by that Attester.
    What the CAS cannot read in any logical Conveyance Relay deployment
    is CSKpri, CEKpri, and the secret the Secret Vault seals to CEKpub.
+   See Section 8 for the privacy analysis of this exposure and the
+   corresponding mitigations.
 
    The CAS Client SHOULD be outside the Attester's trust boundary.
    Outside it, the CAS Client is not attested as part of the Attester,
@@ -1923,13 +1930,268 @@ Table of Contents
    Attester that shares it.  Deleting CSKpri and CEKpri happens inside
    the Attesting Environment and is outside the scope of this document.
 
-8.  IANA Considerations
+8.  Privacy Considerations
+
+   Remote attestation inherently trades some privacy for trustworthiness
+   assurance (Section 11 of [RFC9334]).  TACRA introduces additional
+   privacy surfaces beyond baseline RATS because the Credential
+   Acquisition System (CAS Client and CAS Server) relays RATS Conceptual
+   Messages (Section 4.7) alongside credential-acquisition metadata
+   (Target, Credential Type, Credential Hint, CSRs, CEKpub, and
+   Retrieval container metadata).  Following [RFC6973] (Section 5 and
+   Section 6), this section summarizes what each role observes and pairs
+   each privacy consideration (surveillance, stored data compromise,
+   correlation, identification, secondary use, and disclosure) with its
+   available mitigations.
+
+8.1.  Data Visibility by Role
+
+   Table 2 summarizes the plaintext visibility of each role in a
+   separated Conveyance Relay deployment (Option 2 of Section 4.7) using
+   baseline conveyance.
+
+   +==============+=============================+=====================+
+   | Role         | Plaintext Data Observed     | Not Observed        |
+   +==============+=============================+=====================+
+   | CAS Client   | Evidence (in baseline       | CSKpri, CEKpri,     |
+   | and CAS      | conveyance), Passport-model | sealed secret       |
+   | Server       | Attestation Results (CAS    | bundle, Background  |
+   |              | Server only), freshness     | Check Attestation   |
+   |              | element (including          | Results, Evidence   |
+   |              | Freshness Handle), Target,  | payload (when       |
+   |              | Credential Type, Credential | Verifier-encrypted  |
+   |              | Hint, request timing, CSR   | CMW is used)        |
+   |              | and issued credential       |                     |
+   |              | (Enrollment), CEKpub,       |                     |
+   |              | acceptable algorithm lists, |                     |
+   |              | Retrieval aad (including    |                     |
+   |              | group_id), and Secret Vault |                     |
+   |              | kid / x5c                   |                     |
+   +--------------+-----------------------------+---------------------+
+   | Verifier     | Evidence (including         | CSKpri, CEKpri,     |
+   |              | platform, firmware,         | issued or retrieved |
+   |              | software claims, and any    | credentials;        |
+   |              | device identifier), bound   | Target, CSR or      |
+   |              | digest, Freshness Handle    | CEKpub, and         |
+   |              | (when Verifier-originated); | algorithm list      |
+   |              | also Target, CSR or CEKpub, | except when         |
+   |              | and acceptable algorithm    | recomputing a       |
+   |              | list when recomputing a     | Verifier-originated |
+   |              | Verifier-originated Handle  | Handle in the       |
+   |              | in the Passport model       | Passport model      |
+   |              | (Section 4.5)               |                     |
+   +--------------+-----------------------------+---------------------+
+   | Credential   | Attestation Results,        | CSKpri, CEKpri,     |
+   | Authority or | freshness element, Target,  | Evidence (in the    |
+   | Secret Vault | Credential Type, Credential | Passport model or   |
+   | (RATS        | Hint, CSR (Enrollment) or   | when Verifier-      |
+   | Relying      | CEKpub (Retrieval), issued  | encrypted)          |
+   | Party)       | or released credentials;    |                     |
+   |              | also Evidence in the        |                     |
+   |              | Background Check model      |                     |
+   |              | (when unencrypted)          |                     |
+   +--------------+-----------------------------+---------------------+
+   | RATS-Unaware | Presented credential (X.509 | Raw Evidence,       |
+   | Relying      | certificate, WIMSE WIC/WIT, | Freshness Handles,  |
+   | Party (RUP)  | JWT, or other token),       | CEKpub, internal    |
+   |              | including any Attestation   | CAS exchanges       |
+   |              | Result claims embedded by   |                     |
+   |              | the Credential Authority    |                     |
+   |              | (Section 4.4)               |                     |
+   +--------------+-----------------------------+---------------------+
+   | Public /     | Any X.509 certificate       | Private             |
+   | External     | logged to public            | credentials,        |
+   | Observers    | Certificate Transparency    | Retrieval bundles,  |
+   |              | logs ([RFC9162]) when a     | internal enterprise |
+   |              | publicly trusted Credential | certificates not    |
+   |              | Authority is used,          | submitted to public |
+   |              | including Subject           | logs                |
+   |              | Alternative Names and       |                     |
+   |              | embedded extensions         |                     |
+   +--------------+-----------------------------+---------------------+
+
+     Table 2: Plaintext data visibility by role in separated baseline
+                                  TACRA
+
+   When a deployment aggregates the CAS Server with one or more back-end
+   Trusted Services (Option 1 of Section 4.7, such as a CAS Server co-
+   located with a Credential Authority or a Secret Vault Head), that
+   combined entity inherits the union of plaintext visibility from every
+   role it hosts.  In particular, a CAS Server co-located with a
+   Credential Authority or Secret Vault receives Attestation Results
+   under both the Passport and Background Check models, and a CAS Server
+   co-located with a Secret Vault Head also sees plaintext retrieved
+   secrets before sealing.  Similarly, if the CAS Client runs inside the
+   Attester's trust boundary rather than outside it (Section 7.2), it
+   shares the Attester's environment and can also observe CSKpri,
+   CEKpri, and unsealed credentials.
+
+8.2.  Exposure to the Conveyance Relay
+
+   In baseline TACRA conveyance (Section 4.7), the CAS Client and CAS
+   Server can inspect Evidence in transit, and in the Passport model the
+   CAS Server can also inspect relayed Attestation Results
+   (Section 7.2).  Evidence can reveal hardware vendor and model,
+   firmware and TCB versions, launched software measurements, and
+   device-identifying keys or certificates (Section 11 of [RFC9334]).
+   Even when Evidence is encrypted end to end to the Verifier, the CAS
+   still observes operational metadata: which Attester requests
+   credentials for which Target, the Credential Type and Credential
+   Hint, request timing and renewal cadence, the CSR and issued
+   certificate in Enrollment, the acceptable algorithm lists, and the
+   unencrypted Retrieval container metadata (aad, including group_id,
+   and the Secret Vault's kid and x5c signing-key metadata in
+   Section 4.6).  While kid and x5c identify Secret Vault signing
+   infrastructure rather than the Attester, aad carries Attester-facing
+   routing and grouping metadata.
+
+   In the terminology of Section 5 of [RFC6973], this visibility raises
+   the following privacy considerations and mitigations:
+
+   *  Surveillance and secondary use: the CAS (or a party that
+      compromises it) can construct a service-dependency graph (which
+      Attesters obtain credentials for which Targets and when), infer
+      fleet size and renewal schedules, or observe firmware and software
+      levels (in baseline conveyance) to identify hosts running older
+      versions.  Where withholding Attestation Results from the CAS
+      Server is a priority and the CAS Server is separated from the RATS
+      Relying Party (Option 2 of Section 4.7), deployments SHOULD prefer
+      the Background Check model so Attestation Results remain on the
+      direct Verifier-to-RATS-Relying-Party path (Section 7.2); this
+      does not hide Attestation Results when the CAS Server is co-
+      located with a Credential Authority or Secret Vault (Option 1 of
+      Section 4.7).  Where CAS inspection of Evidence is unacceptable,
+      profiles MAY wrap Verifier-encrypted Evidence inside a [RFC9999]
+      CMW (Section 4.7), trading reduced Verifier transparency (Design
+      Goal 7) and attested Verifier key provisioning for Evidence
+      confidentiality; deployments relying on this mitigation SHOULD
+      enforce it consistently across all Credential Acquisition
+      Mechanisms used by the Attester (Section 7.2).  Because routing
+      and container metadata remains visible to the CAS even with
+      encrypted Evidence, deployments SHOULD keep sensitive tenant,
+      user, or internal topology information out of Target names,
+      Credential Hint values, and aad.group_id.
+
+   *  Stored data compromise: if a CAS Client or CAS Server logs raw
+      Evidence, Attestation Results, CSRs, or Credential Hints for
+      diagnostics or auditing, a later compromise of those logs exposes
+      historical platform inventories and workload communication
+      patterns.  CAS Client and CAS Server implementations SHOULD NOT
+      log raw Evidence, Attestation Results, CSRs, or Credential Hints
+      in normal operation.
+
+   *  Role co-location amplification: deployments that aggregate the CAS
+      Server with a Credential Authority, Secret Vault Head, or Verifier
+      (Option 1 of Section 4.7) concentrate routing metadata,
+      attestation claims, and credential records inside a single
+      security boundary, increasing the blast radius of stored data
+      compromise.  Deployments that want to limit data aggregation
+      SHOULD prefer separate security boundaries (Option 2 of
+      Section 4.7), particularly for Secret Vaults (Design Goal 10),
+      when operational constraints permit.
+
+8.3.  Cross-Exchange Correlation and Identification
+
+   Multiple fields can allow the CAS, Verifier, or colluding RATS
+   Relying Parties to correlate an Attester across Targets, credentials,
+   and time (Section 5.2.1 of [RFC6973] and Section 11 of [RFC9334]):
+
+   *  Persistent attestation identities: hardware-backed attestation
+      keys or endorsement certificates unique to a chip or host allow
+      any party that observes plaintext Evidence (the Verifier, the CAS
+      in baseline conveyance, or a RATS Relying Party in the Background
+      Check model) to link separate credential acquisitions to the same
+      physical device.  Where supported by the Attesting Environment,
+      deployments SHOULD use privacy-preserving attestation schemes
+      (such as group signatures, Direct Anonymous Attestation, or short-
+      lived, pseudonymous attestation keys per Section 11 of [RFC9334])
+      rather than exposing persistent device-unique identifiers across
+      unrelated Targets.  Deployments can combine these schemes with
+      end-to-end Evidence encryption (Section 8.2) to withhold Evidence
+      identifiers from the CAS.
+
+   *  Cross-mechanism correlation: when an Attester uses multiple
+      Credential Acquisition Mechanisms in parallel for different
+      Targets (Design Goal 5, for example one mechanism for Enrollment
+      and another for Retrieval), persistent hardware identifiers in
+      Evidence let a shared CAS Server, shared Verifier, or colluding
+      RATS Relying Parties correlate identities and Targets across
+      mechanisms (a host operator running multiple CAS Clients can
+      already correlate local CAAPI callers directly).  Mitigating
+      remote correlation across mechanisms requires applying privacy-
+      preserving attestation schemes and, where CAS-side correlation is
+      a concern, consistent end-to-end Evidence encryption across all
+      mechanisms used by the Attester (Section 8.2, Section 7.2).
+
+   *  Stable group_id values: in Retrieval (Section 4.6), aad.group_id
+      is intentionally stable across replica workloads and renewals so
+      replicas map to the same credential group, which lets the CAS link
+      all Attesters that share a group even though the secret remains
+      sealed.  Secret Vaults SHOULD derive aad.group_id as an opaque or
+      hashed identifier (for example, as illustrated in Section 4.4)
+      rather than embedding readable tenant, workload, or policy names.
+
+   *  Freshness and algorithm metadata: absent-timestamp (Section 2.1)
+      exposes the Attester's clock and clock skew across exchanges,
+      while distinctive acceptable algorithm lists or fallback
+      selections (Section 4.5) can fingerprint Attester software or
+      platform capabilities.  Deployments concerned about this
+      correlation SHOULD prefer nonce- or epoch-based Freshness Kinds
+      (present-nonce, present-epoch, or absent-epoch) over absent-
+      timestamp where available and configure consistent acceptable
+      algorithm lists across comparable Targets.
+
+8.4.  Downstream Exposure in Issued Credentials and Logs
+
+   Privacy exposure can persist after credential acquisition completes:
+
+   *  Embedded Attestation Results: a Credential Authority MAY include
+      information derived from Attestation Results in an issued
+      certificate or token (Section 4.4).  Every RATS-unaware Relying
+      Party that receives that credential (and any passive observer if
+      the credential is presented without confidentiality protection)
+      can read those fields, propagating platform or software details
+      beyond the Verifier and RATS Relying Party.  Verifiers SHOULD emit
+      only the Attestation Result claims required by the RATS Relying
+      Party's appraisal policy, and Credential Authorities SHOULD omit
+      attestation details from issued credentials unless required by RUP
+      policy.
+
+   *  Public Certificate Transparency logs: when a publicly trusted
+      Credential Authority issues X.509 certificates logged to
+      Certificate Transparency ([RFC9162]), such as in public ACMEv2
+      deployments, any attestation claims, workload identifiers, or
+      Subject Alternative Names derived from a Credential Hint embedded
+      in the certificate become permanently public and globally
+      searchable.  Internal enterprise Credential Authorities (such as
+      internal EST or SPIFFE/SPIRE deployments) typically do not submit
+      certificates to public logs, avoiding public exposure though not
+      RUP visibility.  Credential Authorities SHOULD NOT embed raw
+      Evidence, device-unique hardware identifiers, or sensitive
+      platform measurements in certificates submitted to public
+      Certificate Transparency logs.
+
+   *  Revocation correlation records and credential lifetime: supporting
+      attestation-triggered revocation (Section 7.6) requires the
+      Credential Authority to correlate issued credentials with the
+      Attestation Results used to authorize them.  Retaining that
+      mapping creates a stored-data privacy risk (Section 5.1.2 of
+      [RFC6973]) if kept indefinitely or without strict access controls.
+      Credential Authorities SHOULD restrict access to revocation
+      correlation records and retain them no longer than the
+      corresponding credential lifetimes and applicable audit
+      requirements.  Short-lived credentials ([RFC8739]) shrink or
+      eliminate long-lived revocation databases, trading reduced stored-
+      data retention against more frequent re-attestation exchanges
+      visible to the CAS.
+
+9.  IANA Considerations
 
    This document has no IANA actions.
 
-9.  References
+10.  References
 
-9.1.  Normative References
+10.1.  Normative References
 
    [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
               Requirement Levels", BCP 14, RFC 2119,
@@ -2003,7 +2265,7 @@ Table of Contents
               Wrapper (CMW)", RFC 9999, DOI 10.17487/RFC9999, July 2026,
               <https://www.rfc-editor.org/rfc/rfc9999>.
 
-9.2.  Informative References
+10.2.  Informative References
 
    [ATTESTATION-FRESHNESS]
               Tschofenig, H., Brockhaus, H., Mandel, J., and S. Turner,
@@ -2041,6 +2303,12 @@ Table of Contents
               Interchange", RFC 5198, DOI 10.17487/RFC5198, March 2008,
               <https://www.rfc-editor.org/rfc/rfc5198>.
 
+   [RFC6973]  Cooper, A., Tschofenig, H., Aboba, B., Peterson, J.,
+              Morris, J., Hansen, M., and R. Smith, "Privacy
+              Considerations for Internet Protocols", RFC 6973,
+              DOI 10.17487/RFC6973, July 2013,
+              <https://www.rfc-editor.org/rfc/rfc6973>.
+
    [RFC7030]  Pritikin, M., Ed., Yee, P., Ed., and D. Harkins, Ed.,
               "Enrollment over Secure Transport", RFC 7030,
               DOI 10.17487/RFC7030, October 2013,
@@ -2066,6 +2334,10 @@ Table of Contents
               Certificate Management Environment (ACME)", RFC 8739,
               DOI 10.17487/RFC8739, March 2020,
               <https://www.rfc-editor.org/rfc/rfc8739>.
+
+   [RFC9162]  Laurie, B., Messeri, E., and R. Stradling, "Certificate
+              Transparency Version 2.0", RFC 9162, DOI 10.17487/RFC9162,
+              December 2021, <https://www.rfc-editor.org/rfc/rfc9162>.
 
    [RFC9266]  Whited, S., "Channel Bindings for TLS 1.3", RFC 9266,
               DOI 10.17487/RFC9266, July 2022,
