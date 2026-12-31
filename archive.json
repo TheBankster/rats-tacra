@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-29T05:31:47.222694+00:00",
+  "timestamp": "2026-12-31T04:39:29.239034+00:00",
   "repo": "TheBankster/rats-tacra",
   "labels": [
     {
@@ -260,15 +260,15 @@
       "id": "I_kwDOULZBls8AAAABTvVyMg",
       "title": "different mechanism for different awarenesses?",
       "url": "https://github.com/TheBankster/rats-tacra/issues/8",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "mcr",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "```\n7) Should design goal 5 account for using different mechanisms based on whether or not the target is RATS aware (or is RATS awareness being abstracted away by credential type details)? Does it matter if the credential that is returned is used more broadly than the requested target? Is there any concern about requesting new credentials per target when reuse is possible? Should this draft address key lifetime concepts, like rotation, deletion, revocation, etc.?\n```\n",
       "createdAt": "2026-09-28T18:57:15Z",
-      "updatedAt": "2026-09-29T13:51:47Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-30T16:27:53Z",
+      "closedAt": "2026-12-30T16:27:52Z",
       "comments": [
         {
           "author": "TheBankster",
@@ -276,6 +276,13 @@
           "body": "This will be split into several sub-issues as it's asking several separate questions.",
           "createdAt": "2026-09-29T13:51:47Z",
           "updatedAt": "2026-09-29T13:51:47Z"
+        },
+        {
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "body": "All four sub-issues have been addressed and closed.",
+          "createdAt": "2026-12-30T16:27:53Z",
+          "updatedAt": "2026-12-30T16:27:53Z"
         }
       ]
     },
@@ -861,15 +868,15 @@
       "id": "I_kwDOULZBls8AAAABbnLxLQ",
       "title": "Post-IETF 127: Add the Privacy Considerations section",
       "url": "https://github.com/TheBankster/rats-tacra/issues/37",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "TheBankster",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "RFC 9334 has \u00a711. RFC 6973 is expected in the Security Area when Evidence identifies devices.\n\nThe CAS sees Evidence (platform, firmware, software, sometimes device identity) and, in Passport mode, Attestation Results. That is the privacy story of the architecture. A Security Considerations paragraph that \u201caccepts\u201d it is not a Privacy Considerations section.",
       "createdAt": "2026-11-01T14:22:02Z",
-      "updatedAt": "2026-11-01T14:22:02Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-29T09:07:37Z",
+      "closedAt": "2026-12-29T09:07:37Z",
       "comments": []
     },
     {
@@ -5557,6 +5564,55 @@
           "createdAt": "2026-12-27T16:12:45Z",
           "updatedAt": "2026-12-27T16:12:45Z",
           "comments": []
+        }
+      ]
+    },
+    {
+      "number": 48,
+      "id": "PR_kwDOULZBls8AAAABbHemkw",
+      "title": "Add Privacy Considerations section (#37)",
+      "url": "https://github.com/TheBankster/rats-tacra/pull/48",
+      "state": "MERGED",
+      "author": "swethas1992",
+      "authorAssociation": "CONTRIBUTOR",
+      "assignees": [],
+      "labels": [],
+      "body": "Closes #37\n\nAdds a top-level `# Privacy Considerations` section (`#privacy`) after Security Considerations, grounded in RFC 6973 and RFC 9334 Section 11, and links to it from Section 7.2 (`What the CAS reads.`).\n\nSummary of changes:\n- Add informative references for RFC 6973 and RFC 9162, plus section anchors (`#design-goals-mapping`, `#key-lifetime`).\n- Add Table 2 (`#tab-privacy-visibility`) summarizing plaintext data visibility by role in separated baseline conveyance (Option 2), followed by explicit notes on Option 1 server-side co-location and CAS Client trust-boundary placement.\n- Pair each privacy consideration with its corresponding mitigation inline  across three subsections: exposure to the Conveyance Relay (`#privacy-cas`), cross-exchange correlation and identification (persistent attestation identities, cross-mechanism correlation, `aad.group_id`, freshness/algorithm metadata), and downstream exposure in issued credentials, public Certificate Transparency logs (RFC 9162), and revocation correlation records.\n\nVerified locally with `kramdown-rfc` and `xml2rfc --v3 --text --html`  ",
+      "createdAt": "2026-12-29T06:54:18Z",
+      "updatedAt": "2026-12-29T09:07:36Z",
+      "baseRepository": "TheBankster/rats-tacra",
+      "baseRefName": "master",
+      "baseRefOid": "7516544c9781389700276d96aacc2bcbe1f363d8",
+      "headRepository": "swethas1992/rats-tacra",
+      "headRefName": "feat/privacy-considerations",
+      "headRefOid": "a34eb5e53dc53ba5add20709f0740f73c42acb3b",
+      "closedAt": "2026-12-29T09:07:36Z",
+      "mergedAt": "2026-12-29T09:07:36Z",
+      "mergedBy": "TheBankster",
+      "mergeCommit": {
+        "oid": "3cbd71b2b8595fb796432222d2c4acdaa8775782"
+      },
+      "comments": [],
+      "reviews": [
+        {
+          "id": "PRR_kwDOULZBls8AAAABhfZgjA",
+          "commit": {
+            "abbreviatedOid": "a34eb5e"
+          },
+          "author": "TheBankster",
+          "authorAssociation": "OWNER",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-12-29T09:02:43Z",
+          "updatedAt": "2026-12-29T09:07:02Z",
+          "comments": [
+            {
+              "originalPosition": 59,
+              "body": "Should WIMSE WICs (and proof-of-possession credentials in general) be mentioned alongside x.509 certificates?",
+              "createdAt": "2026-12-29T09:02:43Z",
+              "updatedAt": "2026-12-29T09:07:02Z"
+            }
+          ]
         }
       ]
     }
